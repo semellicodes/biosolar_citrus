@@ -16,6 +16,59 @@ Solução desenvolvida por Paula Sêmelli Araújo do Amaral, estudante da Univer
 Amazônia, Campus Capitão Poço, para a Opção 03 do Caderno de Desafio proposto
 pela organização do evento.
 
+## Duas fases do projeto
+
+O BioSolar Citrus nasceu no **HackUFRA, em setembro de 2026**, como resposta à
+Opção 03 do caderno de desafio: automação hidro energética de pomares, com toda
+a decisão de irrigação no servidor e o aplicativo como vitrine. Essa primeira
+fase é o que está descrito nas seções de regras de negócio, arquitetura e
+balanço hídrico, e continua valendo inteira.
+
+Em **dezembro de 2026** o projeto foi estendido para o trabalho **NAP 02** da
+disciplina, que pede um sistema com interface, backend, banco de dados, API
+externa e recursos nativos. O que entrou nessa segunda fase:
+
+- **Persistência em SQLite** com o CRUD de inspeções de talhão: cadastro,
+  atualização, listagem e listagem com filtros resolvidos no banco, não na
+  memória do aplicativo.
+- **Duas telas novas**, a lista de inspeções com filtros e o formulário que
+  serve a cadastro e edição, somando quatro telas com navegação.
+- **Três recursos nativos do aparelho**: câmera com alternativa de galeria,
+  geolocalização da visita e notificação local no bloqueio de emergência.
+- **Duas APIs externas**, a previsão do tempo da Open-Meteo e a produção
+  agrícola do município pelo SIDRA, do IBGE, ambas consumidas pelo servidor,
+  com cache, e exibidas no painel.
+
+As regras de automação, a simulação e os limiares do HackUFRA **não foram
+alterados** nessa extensão. A previsão do tempo, por exemplo, entra como
+recomendação ao operador, e não como decisão automática de irrigar.
+
+### Tecnologias utilizadas
+
+| Camada | O que é usado |
+| --- | --- |
+| Aplicativo | Flutter 3.44.9, Dart 3.12, `flutter_bloc` para estado, `get_it` para injeção de dependências |
+| Recursos nativos | `image_picker`, `geolocator`, `flutter_local_notifications` |
+| Servidor | Dart, `shelf` e `shelf_router` para HTTP, `shelf_web_socket` para tempo real, `http` para as APIs externas |
+| Banco de dados | SQLite pelo pacote `sqlite3`, arquivo local em `servidor/dados/biosolar.db` |
+| Código compartilhado | Pacote `compartilhado`, com os modelos que os dois lados usam |
+| APIs externas | Open-Meteo e SIDRA, do IBGE |
+| Testes e integração contínua | `test`, `mocktail`, `bloc_test` e GitHub Actions |
+
+### Onde cada requisito do NAP 02 foi atendido
+
+| Requisito | Onde está |
+| --- | --- |
+| Interface com no mínimo três telas e navegação | Quatro telas: [painel](app/lib/funcionalidades/monitoramento/apresentacao/tela_monitoramento.dart), [histórico](app/lib/funcionalidades/eventos/apresentacao/tela_eventos.dart), [inspeções](app/lib/funcionalidades/inspecoes/apresentacao/tela_inspecoes.dart) e [formulário de inspeção](app/lib/funcionalidades/inspecoes/apresentacao/tela_formulario_inspecao.dart). As rotas nomeadas ficam em [`app/lib/main.dart`](app/lib/main.dart) |
+| Backend com API | [`servidor/bin/servidor.dart`](servidor/bin/servidor.dart) e [`servidor/lib/infraestrutura/rotas_http.dart`](servidor/lib/infraestrutura/rotas_http.dart), com o contrato na tabela de rotas da seção de arquitetura |
+| Banco de dados com cadastro, atualização, listagem e listagem com filtros | [`servidor/lib/infraestrutura/repositorio_sqlite.dart`](servidor/lib/infraestrutura/repositorio_sqlite.dart), pelo contrato em [`repositorio_inspecoes.dart`](servidor/lib/dominio/repositorio_inspecoes.dart). As quatro operações são `POST /inspecoes`, `PUT /inspecoes/<id>`, `GET /inspecoes` e `GET /inspecoes?talhaoId=&severidade=&de=&ate=`, e o filtro vira cláusula `WHERE` no banco |
+| Consumo de pelo menos uma API externa, com uso da informação | Duas: [`cliente_open_meteo.dart`](servidor/lib/infraestrutura/cliente_open_meteo.dart) e [`cliente_sidra.dart`](servidor/lib/infraestrutura/cliente_sidra.dart). O uso está nos cartões de previsão e de produção do painel, incluindo o aviso de adiar a irrigação quando há chuva significativa a caminho |
+| No mínimo três recursos nativos do dispositivo | Câmera e galeria em [`camera_do_aparelho.dart`](app/lib/funcionalidades/inspecoes/dados/camera_do_aparelho.dart), geolocalização em [`gps_do_aparelho.dart`](app/lib/funcionalidades/inspecoes/dados/gps_do_aparelho.dart) e notificação local em [`nucleo/notificacoes.dart`](app/lib/nucleo/notificacoes.dart) |
+
+Recusar uma permissão não quebra a tela: a inspeção continua podendo ser salva
+sem foto e sem coordenada. No Chrome os três recursos ficam indisponíveis e o
+aplicativo segue rodando, porque o navegador é ambiente de validação rápida.
+
 ## Como rodar
 
 Precisa do Flutter, que já traz o Dart. Desenvolvido e testado no Flutter
@@ -31,8 +84,44 @@ dart pub get -C servidor && dart run servidor/bin/servidor.dart
 cd app && flutter pub get && flutter run
 ```
 
-Se não houver dispositivo conectado, `flutter run -d chrome` abre a versão web,
-que é a mesma base de código e serve de plano de contingência.
+Não há passo de banco de dados. Na primeira execução o servidor cria sozinho a
+pasta `servidor/dados/`, o arquivo `biosolar.db` com a tabela de inspeções e a
+pasta `dados/fotos/` onde as fotos de campo são gravadas. Tudo isso fica fora do
+controle de versão, então um clone novo roda sem nenhum preparo manual.
+
+### No simulador iOS
+
+É o ambiente em que o projeto vem sendo validado, e o único em que dá para
+exercitar os três recursos nativos de verdade. Com o Xcode instalado:
+
+```bash
+open -a Simulator
+```
+
+```bash
+cd app && flutter devices
+```
+
+```bash
+cd app && flutter run -d "iPhone 18 Pro"
+```
+
+No simulador o endereço padrão `http://localhost:8080` já alcança o servidor
+rodando no mesmo Mac, então não é preciso informar nada. O alvo mínimo do
+projeto é iOS 15, que é o que o Xcode 27 aceita. A câmera do simulador é
+limitada, por isso o formulário oferece a galeria como alternativa.
+
+### No Chrome
+
+```bash
+cd app && flutter run -d chrome
+```
+
+É a mesma base de código e serve de plano de contingência e de validação
+rápida. Câmera, GPS e notificação não existem no navegador: a tela avisa e
+segue funcionando sem eles.
+
+### O servidor
 
 O servidor sobe na porta 8080 e imprime o estado da fazenda a cada ciclo, então
 dá para ver a simulação funcionando antes mesmo de abrir o aplicativo. Para
@@ -47,7 +136,7 @@ celular físico pelo IP da máquina na rede local:
 flutter run --dart-define=SERVIDOR=http://192.168.0.10:8080
 ```
 
-### Gerar o APK para instalar no celular
+### Gerar o APK para instalar no celular Android
 
 O endereço do servidor é decidido na compilação, então um APK genérico sai
 apontando para `localhost`, que no celular é o próprio celular. Para gerar um
@@ -96,6 +185,12 @@ No celular, que é onde o aplicativo de fato vai ser usado:
 O painel se ajusta à largura disponível: os talhões ficam em duas colunas a
 partir de 700 pixels e em uma só abaixo disso, e acima de 1100 o conteúdo para
 de crescer e se centraliza, com o fundo cobrindo a janela inteira.
+
+As imagens acima são da primeira fase. As duas telas que entraram no NAP 02, a
+lista de inspeções com filtros e o formulário de cadastro e edição, seguem o
+mesmo tema, as mesmas fontes e as mesmas cores, e foram validadas no simulador
+iOS e no Chrome. Abaixo do cartão do reservatório, o painel ganhou os cartões
+de previsão do tempo e de produção agrícola do município.
 
 ### Tipografia
 
@@ -244,10 +339,22 @@ comando de operador.
 
 ### Fontes de dados externos
 
-A telemetria de umidade e reservatório é simulada, e isso está dito na tela.
-Os dois dados abaixo são reais e vêm de fontes públicas, consumidas **pelo
-servidor**, nunca pelo aplicativo, para concentrar o acesso em um ponto só,
-não multiplicar chamadas por aparelho aberto e permitir cache.
+O sistema mistura dado de projeto com dado oficial, e a diferença precisa estar
+clara para quem lê a tela:
+
+- **Simulado por projeto**: a umidade de cada talhão, o nível do reservatório, a
+  captação solar e o estado das bombas. São o modelo de fazenda descrito no
+  balanço hídrico, não medição de pomar real, e o painel diz isso.
+- **Oficial, de fonte pública**: a previsão do tempo e a produção agrícola do
+  município, com o órgão e o ano de referência escritos junto do número no
+  próprio cartão.
+
+Nenhum dado simulado é apresentado como medição real, e nenhum dado oficial
+aparece sem a fonte ao lado.
+
+As duas fontes abaixo são consumidas **pelo servidor**, nunca pelo aplicativo,
+para concentrar o acesso em um ponto só, não multiplicar chamadas por aparelho
+aberto e permitir cache.
 
 | Dado | Órgão e pesquisa | Endereço |
 | --- | --- | --- |
@@ -313,15 +420,21 @@ biosolar_citrus/
 +-- servidor/
 |   +-- bin/servidor.dart            ponto de entrada, simulacao e rotas
 |   +-- lib/dominio/regras/          <-- TODAS as decisoes moram aqui
-|   +-- lib/dominio/                 contrato do repositorio
+|   +-- lib/dominio/                 contratos do repositorio e das fontes
+|   |                                externas de previsao e producao
 |   +-- lib/aplicacao/               servico de simulacao, controla o tempo
-|   +-- lib/infraestrutura/          rotas HTTP, WebSocket, estado em memoria
-|   +-- test/                        T01 a T12
+|   +-- lib/infraestrutura/          rotas HTTP, WebSocket, estado em memoria,
+|   |                                SQLite das inspecoes, clientes da
+|   |                                Open-Meteo e do SIDRA
+|   +-- dados/                       banco e fotos, criados sozinhos, fora do
+|   |                                controle de versao
+|   +-- test/                        regras, inspecoes, previsao e producao
 |
 +-- app/
-|   +-- lib/nucleo/                  injecao de dependencias, tema e falhas
-|   +-- lib/funcionalidades/         monitoramento e eventos, cada um com
-|   |                                dominio, dados e apresentacao
+|   +-- lib/nucleo/                  injecao de dependencias, tema, falhas e
+|   |                                notificacao local
+|   +-- lib/funcionalidades/         monitoramento, eventos e inspecoes, cada
+|   |                                um com dominio, dados e apresentacao
 |   +-- test/                        testes de bloc
 |
 +-- compartilhado/
@@ -346,10 +459,25 @@ Dois detalhes que valem apontar:
 
 ## Testes
 
-Dezoito testes no total, executados a cada envio pela rotina de integração
+Cento e seis testes no total, executados a cada envio pela rotina de integração
 contínua em [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml). As regras
 são funções puras, então os testes mais importantes do projeto são também os
 mais simples de escrever, sem nenhum objeto falso e sem subir servidor.
+
+| Onde | Quantos | O que cobrem |
+| --- | --- | --- |
+| `servidor/test/regras_test.dart` | 14 | As regras de automação, T01 a T14 |
+| `servidor/test/servico_simulacao_test.dart` | 1 | O ciclo da simulação |
+| `servidor/test/inspecoes_test.dart` | 23 | SQLite e rotas de inspeção, inclusive foto |
+| `servidor/test/previsao_test.dart` | 14 | Consumo da Open-Meteo e cache |
+| `servidor/test/producao_test.dart` | 15 | Consumo do SIDRA e cache |
+| `app/test/blocs_test.dart` | 15 | Telemetria, comandos, previsão e produção |
+| `app/test/inspecoes_blocs_test.dart` | 24 | Lista, filtros, formulário, câmera e GPS |
+
+As duas APIs externas são testadas com cliente HTTP falso, cobrindo resposta
+válida, resposta malformada, erro de rede, serviço fora do ar e o cache
+evitando chamada repetida. **Nenhum teste depende de internet**, então a suíte
+roda igual na integração contínua e com a máquina desconectada.
 
 Cada linha em um subshell, para poder colar as duas de uma vez a partir da raiz
 do repositório:
@@ -390,10 +518,12 @@ calibragem cair para o lado errado. Sem ele, mudar `consumoPorBombaPorTick` ou
 `recargaSolarPico` pode devolver o sistema ao estado em que nenhum talhão sai do
 crítico depois do primeiro bloqueio, e nada nos outros testes acusaria.
 
-Os quatro testes de bloc cobrem o que a interface promete: telemetria recebida
-vira estado carregado, a perda de contato não apaga a última leitura conhecida,
-a leitura seguinte reconecta a tela sozinha, e a recusa do servidor chega à
-interface com a mensagem original.
+Os testes de bloc cobrem o que a interface promete: telemetria recebida vira
+estado carregado, a perda de contato não apaga a última leitura conhecida, a
+leitura seguinte reconecta a tela sozinha, a recusa do servidor chega à
+interface com a mensagem original, a notificação de bloqueio dispara só na
+virada para bloqueado, e previsão e produção indisponíveis viram estado
+discreto em vez de tela quebrada.
 
 ## Balanço hídrico
 
@@ -470,12 +600,18 @@ simulado. Não é defeito, é o comportamento esperado de um sistema movido a so
 e o painel diz isso com todas as letras. Se a demonstração cair num horário
 simulado ruim, o botão de reiniciar cenário devolve a fazenda para a manhã.
 
-### Sem persistência
+### Telemetria sem persistência, inspeções com banco
 
-O estado vive na memória do servidor e o histórico tem teto de 500 eventos,
-descartando os mais antigos. Reiniciar o servidor zera a simulação. É uma
-decisão alinhada ao caderno, que proíbe persistência local e não exige banco de
-dados.
+O estado da fazenda vive na memória do servidor e o histórico tem teto de 500
+eventos, descartando os mais antigos. Reiniciar o servidor zera a simulação. É
+uma decisão alinhada ao caderno do HackUFRA, que proíbe persistência local e não
+exige banco de dados, e ela foi mantida.
+
+As inspeções de talhão, que entraram no NAP 02, são o oposto: vão para o SQLite
+em `servidor/dados/biosolar.db` e sobrevivem a qualquer reinício, junto com as
+fotos gravadas em `servidor/dados/fotos/`. São duas naturezas diferentes de
+dado. Telemetria é leitura instantânea de um modelo que roda em tempo real;
+inspeção é registro de campo, feito por uma pessoa, que só tem valor se durar.
 
 ## Evolução futura
 
@@ -484,6 +620,6 @@ sensores de umidade de solo e boia de nível, e as bombas passariam a ser
 acionadas por relé, sem que o motor de regras precisasse mudar, porque ele já
 recebe estado e devolve decisão sem saber de onde o estado veio. Junto com isso
 entrariam a priorização por criticidade descrita acima, o balanço energético
-solar completo, indicando as janelas em que irrigar sai mais barato, e um
-histórico persistente para análise de safra, que hoje não existe apenas porque
-a restrição de persistência do desafio não permite.
+solar completo, indicando as janelas em que irrigar sai mais barato, e o
+histórico de telemetria persistido para análise de safra, no mesmo banco que
+hoje já guarda as inspeções de campo.
