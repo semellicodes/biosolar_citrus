@@ -51,6 +51,12 @@ abstract final class Cores {
     Faixa.vermelho => vermelho,
   };
 
+  static Color daSeveridade(Severidade severidade) => switch (severidade) {
+    Severidade.normal => verde,
+    Severidade.atencao => ambar,
+    Severidade.critica => vermelho,
+  };
+
   static double brilhoDa(Faixa faixa) => switch (faixa) {
     Faixa.verde => 0,
     Faixa.amarelo => 0.04,
@@ -62,6 +68,12 @@ const Map<Faixa, String> rotulos = {
   Faixa.verde: 'Normal',
   Faixa.amarelo: 'Atenção',
   Faixa.vermelho: 'Crítico',
+};
+
+const Map<Severidade, String> rotulosSeveridade = {
+  Severidade.normal: 'Normal',
+  Severidade.atencao: 'Atenção',
+  Severidade.critica: 'Crítica',
 };
 
 const List<FontFeature> _tabular = [FontFeature.tabularFigures()];
@@ -391,4 +403,59 @@ class ValorAnimado extends StatelessWidget {
     builder: (_, atual, _) =>
         Text('${atual.toStringAsFixed(1)}%', style: Fontes.valor(tamanho, cor)),
   );
+}
+
+class Pilula extends StatelessWidget {
+  const Pilula({
+    required this.rotulo,
+    required this.selecionada,
+    required this.aoTocar,
+    this.cor,
+    this.icone,
+    super.key,
+  });
+
+  final String rotulo;
+  final bool selecionada;
+  final VoidCallback aoTocar;
+
+  final Color? cor;
+  final IconData? icone;
+
+  @override
+  Widget build(BuildContext context) {
+    final destaque = cor ?? Cores.verde;
+    final conteudo = selecionada ? Colors.white : Cores.textoSecundario;
+
+    return GestureDetector(
+      onTap: aoTocar,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Espaco.m - 2,
+          vertical: Espaco.p - 1,
+        ),
+        decoration: BoxDecoration(
+          color: selecionada ? destaque : Cores.superficie,
+          borderRadius: BorderRadius.circular(Raio.pilula),
+          border: Border.all(color: selecionada ? destaque : Cores.borda),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icone != null) ...[
+              Icon(icone, size: 14, color: conteudo),
+              const SizedBox(width: Espaco.xs + 1),
+            ],
+            Text(
+              rotulo,
+              style: Fontes.corpo(conteudo, tamanho: 13).copyWith(
+                fontWeight: selecionada ? FontWeight.w500 : FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

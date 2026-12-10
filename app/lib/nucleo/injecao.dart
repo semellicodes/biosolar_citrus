@@ -9,6 +9,10 @@ import '../funcionalidades/monitoramento/dados/api_fazenda.dart';
 import '../funcionalidades/monitoramento/dados/canal_fazenda.dart';
 import '../funcionalidades/eventos/apresentacao/eventos_bloc.dart';
 import '../funcionalidades/eventos/dominio/contratos.dart';
+import '../funcionalidades/inspecoes/apresentacao/formulario_bloc.dart';
+import '../funcionalidades/inspecoes/apresentacao/inspecoes_bloc.dart';
+import '../funcionalidades/inspecoes/dados/api_inspecoes.dart';
+import '../funcionalidades/inspecoes/dominio/contratos.dart';
 import '../funcionalidades/monitoramento/dominio/contratos.dart';
 
 final GetIt servicos = GetIt.instance;
@@ -19,12 +23,21 @@ void registrarDependencias() {
   servicos.registerLazySingleton<ApiFazenda>(
       () => ApiFazenda(cliente: servicos()));
 
+  servicos.registerLazySingleton<ApiInspecoes>(
+      () => ApiInspecoes(cliente: servicos()));
+
   servicos.registerLazySingleton<LeitorTelemetria>(() => servicos<ApiFazenda>());
   servicos.registerLazySingleton<EmissorComando>(() => servicos<ApiFazenda>());
   servicos.registerLazySingleton<LeitorEventos>(() => servicos<ApiFazenda>());
+  servicos
+      .registerLazySingleton<LeitorInspecoes>(() => servicos<ApiInspecoes>());
+  servicos
+      .registerLazySingleton<EscritorInspecoes>(() => servicos<ApiInspecoes>());
   servicos.registerFactory<FonteTelemetria>(() => CanalFazenda(servicos()));
 
   servicos.registerFactory(() => TelemetriaBloc(servicos()));
   servicos.registerFactory(() => ComandoBloc(servicos()));
   servicos.registerFactory(() => EventosBloc(servicos()));
+  servicos.registerFactory(() => InspecoesBloc(servicos(), servicos()));
+  servicos.registerFactory(() => FormularioBloc(servicos()));
 }

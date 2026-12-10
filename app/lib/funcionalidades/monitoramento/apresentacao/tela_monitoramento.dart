@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../nucleo/tema.dart';
 import '../../eventos/apresentacao/tela_eventos.dart';
+import '../../inspecoes/apresentacao/tela_inspecoes.dart';
 import 'comando_bloc.dart';
 import 'telemetria_bloc.dart';
 
@@ -136,6 +137,9 @@ class _Painel extends StatelessWidget {
                                 aoAbrirHistorico: () => Navigator.of(
                                   context,
                                 ).pushNamed(TelaEventos.rota),
+                                aoAbrirInspecoes: () => Navigator.of(
+                                  context,
+                                ).pushNamed(TelaInspecoes.rota),
                                 aoAcelerar: () => comandos.add(
                                   const VelocidadeSolicitada(acelerada: true),
                                 ),
@@ -237,6 +241,7 @@ class _Topo extends StatelessWidget {
     required this.desconectado,
     required this.emTempoReal,
     required this.aoAbrirHistorico,
+    required this.aoAbrirInspecoes,
     required this.aoAcelerar,
     required this.aoNormalizar,
     required this.aoPausar,
@@ -250,6 +255,7 @@ class _Topo extends StatelessWidget {
   final bool desconectado;
   final bool emTempoReal;
   final VoidCallback aoAbrirHistorico;
+  final VoidCallback aoAbrirInspecoes;
   final VoidCallback aoAcelerar;
   final VoidCallback aoNormalizar;
   final VoidCallback aoPausar;
@@ -286,6 +292,7 @@ class _Topo extends StatelessWidget {
         destacado: chovendo,
       ),
       _Acao(Icons.history, 'Histórico', aoAbrirHistorico),
+      _Acao(Icons.assignment_outlined, 'Inspeções', aoAbrirInspecoes),
       _Acao(Icons.fast_forward, 'Modo demonstração', aoAcelerar),
       _Acao(Icons.slow_motion_video, 'Velocidade normal', aoNormalizar),
       _Acao(Icons.power_settings_new, 'Desligar sistema', aoPausar),
