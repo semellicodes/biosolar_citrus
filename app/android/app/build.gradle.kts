@@ -6,10 +6,15 @@ plugins {
 
 android {
     namespace = "br.ufra.biosolar.app"
-    compileSdk = flutter.compileSdkVersion
+    // Acima do flutter.compileSdkVersion, que ainda e 36, porque androidx.core
+    // 1.19 exige compilar contra a API 37. minSdk e targetSdk seguem o Flutter.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Exigido pelo flutter_local_notifications, que usa a API de data e
+        // hora do Java 8 em aparelhos antigos.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -32,6 +37,10 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 
 kotlin {
