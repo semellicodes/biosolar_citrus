@@ -12,6 +12,14 @@ import '../dominio/contratos.dart';
 const String enderecoServidor =
     String.fromEnvironment('SERVIDOR', defaultValue: 'http://localhost:8080');
 
+/// Hospedagem gratuita hiberna sem trafego e leva perto de um minuto para
+/// acordar. O primeiro contato espera por isso em vez de declarar o servidor
+/// fora do ar cedo demais.
+const Duration esperaDoPrimeiroContato = Duration(seconds: 75);
+
+/// Com o servidor acordado, demora e problema de verdade.
+const Duration esperaNormal = Duration(seconds: 10);
+
 class ApiFazenda
     implements
         LeitorTelemetria,
@@ -24,6 +32,9 @@ class ApiFazenda
 
   final http.Client _cliente;
   final String endereco;
+
+  /// Longa ate o servidor dar o primeiro sinal de vida, curta depois disso.
+  Duration _espera = esperaDoPrimeiroContato;
 
   @override
   Future<Telemetria> obterTelemetria() async {
@@ -102,7 +113,10 @@ class ApiFazenda
     try {
       final resposta = await _cliente
           .get(Uri.parse('$endereco$caminho'))
-          .timeout(const Duration(seconds: 5));
+          .timeout(_espera);
+
+      _espera = esperaNormal;
+
       if (resposta.statusCode != 200) {
         throw FalhaComunicacao('Servidor respondeu ${resposta.statusCode}.');
       }
@@ -116,11 +130,14 @@ class ApiFazenda
 
   Future<http.Response> _postar(String caminho, Map<String, Object?> corpo) async {
     try {
-      return await _cliente
+      final resposta = await _cliente
           .post(Uri.parse('$endereco$caminho'),
               headers: const {'content-type': 'application/json'},
               body: jsonEncode(corpo))
-          .timeout(const Duration(seconds: 5));
+          .timeout(_espera);
+
+      _espera = esperaNormal;
+      return resposta;
     } catch (_) {
       throw const FalhaComunicacao('Servidor inacessível.');
     }

@@ -1,0 +1,9 @@
+# O build so precisa do codigo dos dois pacotes.
+.git
+.github
+app
+docs
+**/.dart_tool
+**/build
+servidor/dados
+*.md

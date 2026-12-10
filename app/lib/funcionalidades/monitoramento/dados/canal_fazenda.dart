@@ -12,6 +12,12 @@ import 'api_fazenda.dart';
 class CanalFazenda implements FonteTelemetria {
   CanalFazenda(this._leitor, {this.endereco = enderecoServidor});
 
+  /// `http` vira `ws` e `https` vira `wss`. Servidor hospedado atende em
+  /// https, e navegador e aparelho recusam canal em texto claro vindo de
+  /// pagina segura, entao o esquema precisa acompanhar o do endereco.
+  static Uri enderecoDoCanal(String endereco) => Uri.parse(
+      '${endereco.replaceFirst(RegExp(r'^http'), 'ws')}/stream');
+
   static const Duration intervaloReserva = Duration(seconds: 2);
 
   static const Duration esperaMaxima = Duration(seconds: 5);
@@ -27,6 +33,7 @@ class CanalFazenda implements FonteTelemetria {
   Timer? _reconexao;
   int _tentativas = 0;
   bool _encerrado = false;
+  bool _consultando = false;
 
   @override
   Stream<Telemetria> get atualizacoes => _saida.stream;
@@ -52,8 +59,7 @@ class CanalFazenda implements FonteTelemetria {
   Future<void> _abrirCanal() async {
     if (_encerrado) return;
     try {
-      final canal = WebSocketChannel.connect(
-          Uri.parse('${endereco.replaceFirst('http', 'ws')}/stream'));
+      final canal = WebSocketChannel.connect(enderecoDoCanal(endereco));
       await canal.ready;
       if (_encerrado) return unawaited(canal.sink.close());
 
@@ -92,11 +98,20 @@ class CanalFazenda implements FonteTelemetria {
   }
 
   Future<void> _consultar() async {
+
+    // Instancia hospedada hibernando responde a primeira requisicao em perto
+    // de um minuto. Sem esta trava, a consulta de reserva empilharia dezenas
+    // de pedidos em cima dela enquanto o servidor acorda.
+    if (_consultando) return;
+    _consultando = true;
+
     try {
       _saida.add(await _leitor.obterTelemetria());
     } catch (erro) {
 
       if (!_saida.isClosed) _saida.addError(erro);
+    } finally {
+      _consultando = false;
     }
   }
 

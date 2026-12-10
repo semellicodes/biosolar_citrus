@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/funcionalidades/monitoramento/apresentacao/comando_bloc.dart';
+import 'package:app/funcionalidades/monitoramento/dados/canal_fazenda.dart';
 import 'package:app/funcionalidades/monitoramento/apresentacao/previsao_bloc.dart';
 import 'package:app/funcionalidades/monitoramento/apresentacao/producao_bloc.dart';
 import 'package:app/funcionalidades/monitoramento/apresentacao/telemetria_bloc.dart';
@@ -339,5 +340,24 @@ void main() {
       wait: const Duration(milliseconds: 20),
       expect: () => [isA<ProducaoIndisponivel>()],
     );
+  });
+
+  group('endereco do canal em tempo real', () {
+    test('E01 servidor local em http vira ws', () {
+      expect(CanalFazenda.enderecoDoCanal('http://localhost:8080').toString(),
+          'ws://localhost:8080/stream');
+    });
+
+    test('E02 servidor hospedado em https vira wss', () {
+      expect(
+          CanalFazenda.enderecoDoCanal('https://biosolar.onrender.com')
+              .toString(),
+          'wss://biosolar.onrender.com/stream');
+    });
+
+    test('E03 o http do meio do endereco nao e trocado', () {
+      expect(CanalFazenda.enderecoDoCanal('https://painel.com/http').toString(),
+          'wss://painel.com/http/stream');
+    });
   });
 }

@@ -136,6 +136,68 @@ celular físico pelo IP da máquina na rede local:
 flutter run --dart-define=SERVIDOR=http://192.168.0.10:8080
 ```
 
+## Implantação
+
+O servidor roda hospedado para que o APK baixado da release funcione em
+qualquer celular com internet, sem depender de um notebook ligado nem de
+descobrir o IP da rede local. A hospedagem é o **Render**, pelo plano
+gratuito, a partir do [`Dockerfile`](Dockerfile) deste repositório.
+
+O build acontece com a **raiz do repositório como contexto**, e não a pasta
+`servidor/`, porque o servidor depende do pacote `compartilhado` por caminho
+relativo. O `Dockerfile` compila o executável com a imagem oficial do Dart e
+copia só o binário para uma imagem Debian enxuta, que traz a `libsqlite3` de
+que o pacote `sqlite3` precisa em tempo de execução.
+
+### Subir no Render
+
+1. Entre em [render.com](https://render.com) e conecte a conta do GitHub.
+2. **New** e depois **Web Service**, escolhendo este repositório.
+3. Em **Language**, selecione **Docker**. O Render encontra o `Dockerfile` na
+   raiz sozinho, e o **Root Directory** fica em branco, justamente porque o
+   contexto precisa ser a raiz.
+4. Em **Instance Type**, escolha **Free**.
+5. Nome do serviço: **biosolar-citrus**, que é o que forma o endereço
+   `https://biosolar-citrus.onrender.com`. Se escolher outro nome, troque
+   também o `SERVIDOR_PADRAO` em
+   [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml).
+6. **Create Web Service** e espere o primeiro build, que leva alguns minutos.
+7. Confira abrindo `https://<o-seu-servico>.onrender.com/telemetria` no
+   navegador. Tem que voltar o JSON da fazenda.
+
+Não é preciso configurar nada além disso. O Render injeta a variável `PORT` e
+o servidor a lê, caindo em 8080 quando ela não existe, que é o caso do
+desenvolvimento local. **Rodar sem Docker continua igual**, com
+`dart run servidor/bin/servidor.dart`.
+
+### Hibernação
+
+No plano gratuito a instância hiberna depois de **15 minutos sem tráfego** e
+leva perto de um minuto para acordar na requisição seguinte. O aplicativo foi
+ajustado para isso: o primeiro contato espera até 75 segundos antes de
+declarar o servidor fora do ar, e só depois do primeiro sinal de vida a espera
+cai para 10 segundos. Enquanto o servidor acorda, o painel fica no estado de
+carregamento em vez de mostrar erro, e a consulta de reserva não empilha
+pedidos em cima da que está pendente.
+
+Na apresentação, vale abrir o aplicativo um minuto antes de começar, só para
+acordar a instância.
+
+### Banco de demonstração
+
+O disco do plano gratuito é efêmero: o arquivo `dados/biosolar.db` se perde
+quando a instância reinicia, e as fotos enviadas junto com ele. Para que a
+tela de inspeções não apareça vazia nesse caso, o servidor **semeia o banco
+quando ele está vazio** com seis inspeções de demonstração, em
+[`semente_demonstracao.dart`](servidor/lib/infraestrutura/semente_demonstracao.dart).
+
+**Esses registros são de demonstração, não são visitas de campo reais.** Os
+casos são doenças e pragas que de fato atacam citros, que são greening, cancro
+cítrico, gomose, pinta preta e cochonilha, com texto no tom que um técnico
+escreveria, para a tela ter conteúdo plausível na apresentação. A semeadura só
+roda com o banco vazio e nunca sobrescreve registro existente, então ela some
+do caminho assim que houver uma inspeção de verdade gravada.
+
 ### Gerar o APK para instalar no celular Android
 
 O endereço do servidor é decidido na compilação, então um APK genérico sai
@@ -145,16 +207,18 @@ endereço:
 
 1. Na aba **Actions** do repositório, escolha o fluxo **CI** e clique em
    **Run workflow**.
-2. No campo de endereço, informe onde o servidor vai estar, por exemplo
-   `http://192.168.0.10:8080`. O IP sai de `ipconfig getifaddr en0` no macOS ou
-   `hostname -I` no Linux.
+2. **Deixe o campo de endereço em branco.** Em branco, o APK sai apontando
+   para o servidor hospedado, e é isso que faz ele funcionar em qualquer
+   celular com internet.
 3. Ao terminar, o APK aparece em **Releases**, com link direto que abre no
    navegador do celular, e também como artefato do run.
 
-O aplicativo só mostra telemetria se alcançar esse endereço pela rede. Com o
-servidor rodando no notebook, o caminho mais confiável é **ligar o roteador do
-celular e conectar o notebook nele**: rede de evento costuma isolar os aparelhos
-entre si, e aí nenhum endereço funciona.
+Informe um endereço no campo só para apontar o APK para uma máquina da rede
+local, por exemplo `http://192.168.0.10:8080`, com o IP saindo de
+`ipconfig getifaddr en0` no macOS ou `hostname -I` no Linux. Nesse caso o
+celular precisa estar na mesma rede do notebook, e o caminho mais confiável é
+**ligar o roteador do celular e conectar o notebook nele**, porque rede de
+evento costuma isolar os aparelhos entre si.
 
 ## Telas
 

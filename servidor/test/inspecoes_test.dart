@@ -6,6 +6,7 @@ import 'package:servidor/aplicacao/servico_simulacao.dart';
 import 'package:servidor/infraestrutura/repositorio_memoria.dart';
 import 'package:servidor/infraestrutura/repositorio_sqlite.dart';
 import 'package:servidor/infraestrutura/rotas_http.dart';
+import 'package:servidor/infraestrutura/semente_demonstracao.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
@@ -312,6 +313,43 @@ void main() {
       final corpo = jsonDecode(await resposta.readAsString())
           as Map<String, dynamic>;
       expect(corpo['erro'], 'foto_indisponivel');
+    });
+  });
+
+  group('semente de demonstracao', () {
+    late RepositorioSqlite banco;
+
+    setUp(() => banco = RepositorioSqlite.emMemoria());
+    tearDown(() => banco.fechar());
+
+    test('I24 banco vazio recebe as inspecoes de demonstracao', () {
+      expect(semearSeVazio(banco), greaterThan(0));
+
+      final gravadas = banco.listar();
+      expect(gravadas, isNotEmpty);
+      expect(gravadas.map((i) => i.observacao).join(' ').toLowerCase(),
+          contains('greening'));
+    });
+
+    test('I25 banco com dado nao e semeado, para nao atropelar registro real',
+        () {
+      banco.cadastrar(Inspecao(
+        id: '',
+        talhaoId: 't1',
+        dataHora: DateTime(2026, 12, 10),
+        severidade: Severidade.normal,
+        observacao: 'Registro de campo de verdade.',
+      ));
+
+      expect(semearSeVazio(banco), 0);
+      expect(banco.listar(), hasLength(1));
+    });
+
+    test('I26 semear duas vezes nao duplica a demonstracao', () {
+      final primeira = semearSeVazio(banco);
+
+      expect(semearSeVazio(banco), 0);
+      expect(banco.listar(), hasLength(primeira));
     });
   });
 }

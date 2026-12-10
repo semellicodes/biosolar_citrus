@@ -6,7 +6,8 @@ import 'package:compartilhado/modelos.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../nucleo/falhas.dart';
-import '../../monitoramento/dados/api_fazenda.dart' show enderecoServidor;
+import '../../monitoramento/dados/api_fazenda.dart'
+    show enderecoServidor, esperaDoPrimeiroContato;
 import '../dominio/contratos.dart';
 
 class ApiInspecoes implements LeitorInspecoes, EscritorInspecoes {
@@ -16,7 +17,9 @@ class ApiInspecoes implements LeitorInspecoes, EscritorInspecoes {
   final http.Client _cliente;
   final String endereco;
 
-  static const Duration _espera = Duration(seconds: 5);
+  /// Mesma espera do painel: a instancia hospedada pode estar acordando
+  /// quando a tela de inspecoes e a primeira a ser aberta.
+  static const Duration _espera = esperaDoPrimeiroContato;
 
   @override
   Future<List<Inspecao>> obterInspecoes([
