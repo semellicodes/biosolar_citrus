@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../nucleo/tema.dart';
+import '../../monitoramento/dados/api_fazenda.dart' show enderecoServidor;
 import 'inspecoes_bloc.dart';
 import 'tela_formulario_inspecao.dart';
 
@@ -364,6 +365,21 @@ class _Linha extends StatelessWidget {
                 ],
               ),
             ),
+            if (inspecao.caminhoFoto != null) ...[
+              const SizedBox(width: Espaco.p),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(Raio.interno),
+                child: Image.network(
+                  '$enderecoServidor/inspecoes/${inspecao.id}/foto',
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const _SemMiniatura(),
+                  loadingBuilder: (_, filho, progresso) =>
+                      progresso == null ? filho : const _SemMiniatura(),
+                ),
+              ),
+            ],
             const SizedBox(width: Espaco.p),
             const Icon(Icons.chevron_right, color: Cores.borda),
           ],
@@ -371,4 +387,16 @@ class _Linha extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SemMiniatura extends StatelessWidget {
+  const _SemMiniatura();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 44,
+        height: 44,
+        color: Cores.superficieAlta,
+        child: const Icon(Icons.image_outlined, size: 18, color: Cores.grafico),
+      );
 }

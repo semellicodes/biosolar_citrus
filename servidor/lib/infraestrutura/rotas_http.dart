@@ -37,6 +37,10 @@ Severidade? _severidade(String? texto) {
   return null;
 }
 
+const String pastaFotosPadrao = 'dados/fotos';
+
+const int tamanhoMaximoDaFoto = 8 * 1024 * 1024;
+
 const Map<String, String> _tiposDeImagem = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -91,8 +95,9 @@ const Map<String, String> _tiposDeImagem = {
 Handler criarRotas(
   ServicoSimulacao simulacao,
   RepositorioFazenda repositorio,
-  RepositorioInspecoes inspecoes,
-) {
+  RepositorioInspecoes inspecoes, {
+  String pastaFotos = pastaFotosPadrao,
+}) {
   final rotas = Router();
 
   rotas.get('/telemetria', (Request _) => _json(simulacao.telemetria.toJson()));
@@ -224,6 +229,54 @@ Handler criarRotas(
       ate: ate,
     );
     return _json(encontradas.map((i) => i.toJson()).toList());
+  });
+
+  rotas.post('/inspecoes/<id>/foto', (Request requisicao, String id) async {
+    final inspecao = inspecoes.porId(id);
+    if (inspecao == null) {
+      return _json({
+        'erro': 'inspecao_nao_encontrada',
+        'mensagem': 'Nenhuma inspecao com id $id.',
+      }, status: 404);
+    }
+
+    final tipo = (requisicao.headers['content-type'] ?? '').split(';').first.trim();
+    final extensao = _tiposDeImagem.entries
+        .where((e) => e.value == tipo)
+        .map((e) => e.key)
+        .firstOrNull;
+    if (extensao == null) {
+      return _json({
+        'erro': 'tipo_nao_suportado',
+        'mensagem': 'Envie a foto como image/jpeg, image/png ou image/webp.',
+      }, status: 415);
+    }
+
+    final bytes = await requisicao
+        .read()
+        .fold<List<int>>([], (juntos, pedaco) => juntos..addAll(pedaco));
+
+    if (bytes.isEmpty) {
+      return _json({
+        'erro': 'requisicao_invalida',
+        'mensagem': 'A foto chegou vazia.',
+      }, status: 400);
+    }
+    if (bytes.length > tamanhoMaximoDaFoto) {
+      return _json({
+        'erro': 'foto_grande_demais',
+        'mensagem': 'A foto passa de '
+            '${tamanhoMaximoDaFoto ~/ (1024 * 1024)} MB.',
+      }, status: 413);
+    }
+
+    final arquivo = File('$pastaFotos/$id$extensao');
+    arquivo.parent.createSync(recursive: true);
+    arquivo.writeAsBytesSync(bytes);
+
+    final atualizada =
+        inspecoes.atualizar(inspecao.copiarCom(caminhoFoto: arquivo.path));
+    return _json(atualizada!.toJson());
   });
 
   rotas.get('/inspecoes/<id>/foto', (Request _, String id) {

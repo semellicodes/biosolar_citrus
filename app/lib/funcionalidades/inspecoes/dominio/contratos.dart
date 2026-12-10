@@ -1,5 +1,7 @@
 library;
 
+import 'dart:typed_data';
+
 import 'package:compartilhado/modelos.dart';
 
 class FiltroInspecoes {
@@ -35,6 +37,27 @@ class FiltroInspecoes {
       );
 }
 
+enum OrigemFoto { camera, galeria }
+
+class FotoLocal {
+  const FotoLocal({required this.bytes, required this.tipo});
+
+  final Uint8List bytes;
+
+  final String tipo;
+}
+
+class Coordenada {
+  const Coordenada(this.latitude, this.longitude);
+
+  final double latitude;
+  final double longitude;
+
+  @override
+  String toString() =>
+      '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}';
+}
+
 abstract interface class LeitorInspecoes {
 
   Future<List<Inspecao>> obterInspecoes([FiltroInspecoes filtro]);
@@ -45,4 +68,6 @@ abstract interface class EscritorInspecoes {
   Future<Inspecao> cadastrarInspecao(Inspecao inspecao);
 
   Future<Inspecao> atualizarInspecao(Inspecao inspecao);
+
+  Future<Inspecao> enviarFoto(String id, FotoLocal foto);
 }

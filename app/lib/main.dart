@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'funcionalidades/eventos/apresentacao/eventos_bloc.dart';
 import 'funcionalidades/eventos/apresentacao/tela_eventos.dart';
+import 'funcionalidades/inspecoes/apresentacao/campo_bloc.dart';
 import 'funcionalidades/inspecoes/apresentacao/formulario_bloc.dart';
 import 'funcionalidades/inspecoes/apresentacao/inspecoes_bloc.dart';
 import 'funcionalidades/inspecoes/apresentacao/tela_formulario_inspecao.dart';
@@ -11,10 +12,15 @@ import 'funcionalidades/monitoramento/apresentacao/comando_bloc.dart';
 import 'funcionalidades/monitoramento/apresentacao/tela_monitoramento.dart';
 import 'funcionalidades/monitoramento/apresentacao/telemetria_bloc.dart';
 import 'nucleo/injecao.dart';
+import 'nucleo/notificacoes.dart';
 import 'nucleo/tema.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   registrarDependencias();
+
+  await servicos<Notificador>().preparar();
+
   runApp(
     MaterialApp(
       title: 'BioSolar Citrus',
@@ -42,8 +48,11 @@ void main() {
               servicos<InspecoesBloc>()..add(const InspecoesAbertas()),
           child: const TelaInspecoes(),
         ),
-        TelaFormularioInspecao.rota: (contexto) => BlocProvider(
-          create: (_) => servicos<FormularioBloc>(),
+        TelaFormularioInspecao.rota: (contexto) => MultiBlocProvider(
+          providers: [
+            BlocProvider(create: (_) => servicos<FormularioBloc>()),
+            BlocProvider(create: (_) => servicos<CampoBloc>()),
+          ],
           child: TelaFormularioInspecao(
             argumentos: ModalRoute.of(contexto)!.settings.arguments
                 as ArgumentosFormulario,

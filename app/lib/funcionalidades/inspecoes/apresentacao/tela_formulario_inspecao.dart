@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../nucleo/tema.dart';
+import '../../monitoramento/dados/api_fazenda.dart' show enderecoServidor;
+import '../dominio/contratos.dart';
+import 'campo_bloc.dart';
 import 'formulario_bloc.dart';
 
 class ArgumentosFormulario {
@@ -49,6 +52,10 @@ class _EstadoTelaFormulario extends State<TelaFormularioInspecao> {
         widget.argumentos.talhoes.map((t) => t.id).firstOrNull;
     _severidade = inspecao?.severidade ?? Severidade.normal;
     _dataHora = inspecao?.dataHora ?? DateTime.now();
+
+    if (inspecao == null || !inspecao.temLocalizacao) {
+      context.read<CampoBloc>().add(const CoordenadaPedida());
+    }
   }
 
   @override
@@ -82,18 +89,22 @@ class _EstadoTelaFormulario extends State<TelaFormularioInspecao> {
 
   void _salvar() {
     final anterior = widget.argumentos.inspecao;
+    final campo = context.read<CampoBloc>().state;
 
-    context.read<FormularioBloc>().add(SalvamentoSolicitado(Inspecao(
-          id: anterior?.id ?? '',
-          talhaoId: _talhaoId ?? '',
-          dataHora: _dataHora,
-          severidade: _severidade,
-          observacao: _observacao.text.trim(),
+    context.read<FormularioBloc>().add(SalvamentoSolicitado(
+          Inspecao(
+            id: anterior?.id ?? '',
+            talhaoId: _talhaoId ?? '',
+            dataHora: _dataHora,
+            severidade: _severidade,
+            observacao: _observacao.text.trim(),
 
-          latitude: anterior?.latitude,
-          longitude: anterior?.longitude,
-          caminhoFoto: anterior?.caminhoFoto,
-        )));
+            latitude: campo.coordenada?.latitude ?? anterior?.latitude,
+            longitude: campo.coordenada?.longitude ?? anterior?.longitude,
+            caminhoFoto: anterior?.caminhoFoto,
+          ),
+          foto: campo.foto,
+        ));
   }
 
   @override
@@ -113,14 +124,16 @@ class _EstadoTelaFormulario extends State<TelaFormularioInspecao> {
           final mensageiro = ScaffoldMessenger.of(context);
 
           switch (estado) {
-            case FormularioSalvo(:final cadastrada):
+            case FormularioSalvo(:final cadastrada, :final avisoFoto):
               Navigator.of(context).pop(true);
-              mensageiro.showSnackBar(_aviso(
-                cadastrada
-                    ? 'Inspeção registrada.'
-                    : 'Inspeção atualizada.',
-                Cores.verde,
-              ));
+              mensageiro.showSnackBar(avisoFoto != null
+                  ? _aviso(avisoFoto, Cores.ambar)
+                  : _aviso(
+                      cadastrada
+                          ? 'Inspeção registrada.'
+                          : 'Inspeção atualizada.',
+                      Cores.verde,
+                    ));
             case FormularioInvalido(:final mensagem):
               mensageiro.showSnackBar(_aviso(mensagem, Cores.ambar));
             case FormularioFalhou(:final mensagem):
@@ -211,15 +224,9 @@ class _EstadoTelaFormulario extends State<TelaFormularioInspecao> {
               const SizedBox(height: Espaco.g),
               Text('REGISTRO DE CAMPO', style: Fontes.secao()),
               const SizedBox(height: Espaco.p),
-              const _EspacoReservado(
-                icone: Icons.photo_camera_outlined,
-                titulo: 'Foto do talhão',
-              ),
+              _Foto(inspecao: widget.argumentos.inspecao),
               const SizedBox(height: Espaco.p),
-              const _EspacoReservado(
-                icone: Icons.my_location,
-                titulo: 'Coordenadas da visita',
-              ),
+              const _Coordenada(),
 
               const SizedBox(height: Espaco.xg),
               SizedBox(
@@ -260,29 +267,172 @@ SnackBar _aviso(String mensagem, Color cor) => SnackBar(
       behavior: SnackBarBehavior.floating,
     );
 
-class _EspacoReservado extends StatelessWidget {
-  const _EspacoReservado({required this.icone, required this.titulo});
+class _Foto extends StatelessWidget {
+  const _Foto({required this.inspecao});
 
-  final IconData icone;
-  final String titulo;
+  final Inspecao? inspecao;
 
   @override
-  Widget build(BuildContext context) => Opacity(
-        opacity: 0.6,
-        child: _Moldura(
-          child: Row(
+  Widget build(BuildContext context) {
+    final bloc = context.read<CampoBloc>();
+
+    return BlocBuilder<CampoBloc, EstadoCampo>(
+      builder: (context, campo) {
+        final doServidor = campo.foto == null &&
+            inspecao != null &&
+            inspecao!.caminhoFoto != null;
+
+        return _Moldura(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icone, size: 20, color: Cores.textoTerciario),
-              const SizedBox(width: Espaco.p + 2),
-              Expanded(
-                child: Text(titulo,
-                    style: Fontes.titulo(Cores.textoSecundario, tamanho: 15)),
+              Row(
+                children: [
+                  const Icon(Icons.photo_camera_outlined,
+                      size: 20, color: Cores.textoSecundario),
+                  const SizedBox(width: Espaco.p + 2),
+                  Expanded(
+                    child: Text('Foto do talhão',
+                        style: Fontes.titulo(Cores.texto, tamanho: 15)),
+                  ),
+                  if (campo.foto != null || doServidor)
+                    TextButton(
+                      onPressed: () => bloc.add(const FotoDescartada()),
+                      child: Text('Remover',
+                          style: Fontes.corpo(Cores.vermelho, tamanho: 13)),
+                    ),
+                ],
               ),
-              Text('Em breve',
-                  style: Fontes.corpo(Cores.textoTerciario, tamanho: 12)),
+
+              if (campo.foto != null || doServidor) ...[
+                const SizedBox(height: Espaco.p),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(Raio.interno),
+                  child: campo.foto != null
+                      ? Image.memory(campo.foto!.bytes,
+                          height: 160, width: double.infinity, fit: BoxFit.cover)
+                      : Image.network(
+                          '$enderecoServidor/inspecoes/${inspecao!.id}/foto',
+                          height: 160,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                ),
+              ],
+
+              const SizedBox(height: Espaco.p),
+              Row(
+                children: [
+                  Pilula(
+                    rotulo: campo.foto == null ? 'Tirar foto' : 'Tirar outra',
+                    icone: Icons.photo_camera,
+                    selecionada: false,
+                    aoTocar: () => bloc.add(const FotoPedida(OrigemFoto.camera)),
+                  ),
+                  const SizedBox(width: Espaco.p),
+                  Pilula(
+                    rotulo: 'Galeria',
+                    icone: Icons.photo_library_outlined,
+                    selecionada: false,
+                    aoTocar: () =>
+                        bloc.add(const FotoPedida(OrigemFoto.galeria)),
+                  ),
+                ],
+              ),
+
+              if (campo.avisoFoto != null) ...[
+                const SizedBox(height: Espaco.p),
+                _Recado(campo.avisoFoto!),
+              ],
             ],
           ),
+        );
+      },
+    );
+  }
+}
+
+class _Coordenada extends StatelessWidget {
+  const _Coordenada();
+
+  @override
+  Widget build(BuildContext context) {
+    final bloc = context.read<CampoBloc>();
+
+    return BlocBuilder<CampoBloc, EstadoCampo>(
+      builder: (context, campo) => _Moldura(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.my_location,
+                    size: 20, color: Cores.textoSecundario),
+                const SizedBox(width: Espaco.p + 2),
+                Expanded(
+                  child: Text('Coordenadas da visita',
+                      style: Fontes.titulo(Cores.texto, tamanho: 15)),
+                ),
+                if (campo.capturandoCoordenada)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                        color: Cores.verde, strokeWidth: 2),
+                  )
+                else
+                  TextButton(
+                    onPressed: () => bloc.add(const CoordenadaPedida()),
+                    child: Text(
+                      campo.coordenada == null ? 'Capturar' : 'Atualizar',
+                      style: Fontes.corpo(Cores.verde, tamanho: 13),
+                    ),
+                  ),
+              ],
+            ),
+
+            const SizedBox(height: Espaco.xs),
+            Text(
+              campo.capturandoCoordenada
+                  ? 'Procurando o sinal do GPS.'
+                  : campo.coordenada?.toString() ??
+                      'Sem coordenada registrada.',
+              style: Fontes.corpo(
+                campo.coordenada == null
+                    ? Cores.textoTerciario
+                    : Cores.textoSecundario,
+                tamanho: 13,
+              ),
+            ),
+
+            if (campo.avisoCoordenada != null) ...[
+              const SizedBox(height: Espaco.p),
+              _Recado(campo.avisoCoordenada!),
+            ],
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _Recado extends StatelessWidget {
+  const _Recado(this.texto);
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, size: 15, color: Cores.ambar),
+          const SizedBox(width: Espaco.p - 2),
+          Expanded(
+            child: Text(texto,
+                style: Fontes.corpo(Cores.textoSecundario, tamanho: 12)),
+          ),
+        ],
       );
 }
 

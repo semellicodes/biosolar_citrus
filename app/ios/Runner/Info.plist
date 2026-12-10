@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>O BioSolar Citrus usa a câmera para registrar a foto do problema observado no talhão durante a inspeção de campo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>O BioSolar Citrus acessa suas fotos para anexar à inspeção uma imagem do talhão já registrada no aparelho.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>O BioSolar Citrus usa a localização para marcar em que ponto do pomar a inspeção foi feita.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

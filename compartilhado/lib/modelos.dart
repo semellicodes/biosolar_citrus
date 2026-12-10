@@ -313,6 +313,22 @@ class Inspecao {
 
   bool get temLocalizacao => latitude != null && longitude != null;
 
+  Inspecao copiarCom({
+    double? latitude,
+    double? longitude,
+    String? caminhoFoto,
+  }) =>
+      Inspecao(
+        id: id,
+        talhaoId: talhaoId,
+        dataHora: dataHora,
+        severidade: severidade,
+        observacao: observacao,
+        latitude: latitude ?? this.latitude,
+        longitude: longitude ?? this.longitude,
+        caminhoFoto: caminhoFoto ?? this.caminhoFoto,
+      );
+
   factory Inspecao.fromJson(Map<String, dynamic> json) => Inspecao(
         id: json['id'] as String,
         talhaoId: json['talhaoId'] as String,

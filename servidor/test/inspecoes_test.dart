@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:compartilhado/modelos.dart';
 import 'package:servidor/aplicacao/servico_simulacao.dart';
@@ -152,12 +153,17 @@ void main() {
   group('rotas de inspecao', () {
     late Handler rotas;
     late ServicoSimulacao simulacao;
+    late Directory pasta;
 
     setUp(() {
       final memoria = RepositorioMemoria();
       simulacao = ServicoSimulacao(memoria);
-      rotas = criarRotas(simulacao, memoria, repositorio);
+      pasta = Directory.systemTemp.createTempSync('biosolar_fotos');
+      rotas = criarRotas(simulacao, memoria, repositorio,
+          pastaFotos: '${pasta.path}/fotos');
     });
+
+    tearDown(() => pasta.deleteSync(recursive: true));
 
     tearDown(() => simulacao.parar());
 
@@ -237,6 +243,63 @@ void main() {
       )));
 
       expect(resposta.statusCode, 404);
+    });
+
+    Future<Response> enviarFoto(String id, List<int> bytes,
+            {String tipo = 'image/jpeg'}) async =>
+        rotas(Request(
+          'POST',
+          Uri.parse('http://localhost/inspecoes/$id/foto'),
+          headers: {'content-type': tipo},
+          body: bytes,
+        ));
+
+    test('I19 foto enviada e gravada em disco e some no caminhoFoto', () async {
+      final gravada = repositorio.cadastrar(_inspecao());
+
+      final resposta = await enviarFoto(gravada.id, [1, 2, 3, 4, 5]);
+
+      expect(resposta.statusCode, 200);
+      final corpo = jsonDecode(await resposta.readAsString())
+          as Map<String, dynamic>;
+      final caminho = corpo['caminhoFoto'] as String;
+
+      expect(caminho, endsWith('${gravada.id}.jpg'));
+      expect(File(caminho).readAsBytesSync(), [1, 2, 3, 4, 5]);
+
+      expect(repositorio.porId(gravada.id)!.caminhoFoto, caminho);
+    });
+
+    test('I20 depois do envio, a rota de leitura devolve a imagem', () async {
+      final gravada = repositorio.cadastrar(_inspecao());
+      await enviarFoto(gravada.id, [9, 8, 7], tipo: 'image/png');
+
+      final resposta = await (rotas(Request('GET',
+          Uri.parse('http://localhost/inspecoes/${gravada.id}/foto'))));
+
+      expect(resposta.statusCode, 200);
+      expect(resposta.headers['content-type'], 'image/png');
+      expect(await resposta.read().expand((p) => p).toList(), [9, 8, 7]);
+    });
+
+    test('I21 arquivo que nao e imagem e recusado com 415', () async {
+      final gravada = repositorio.cadastrar(_inspecao());
+
+      final resposta = await enviarFoto(gravada.id, [1, 2, 3],
+          tipo: 'application/pdf');
+
+      expect(resposta.statusCode, 415);
+      expect(repositorio.porId(gravada.id)!.caminhoFoto, isNull);
+    });
+
+    test('I22 foto vazia e recusada com 400', () async {
+      final gravada = repositorio.cadastrar(_inspecao());
+
+      expect((await enviarFoto(gravada.id, const [])).statusCode, 400);
+    });
+
+    test('I23 foto de inspecao inexistente responde 404', () async {
+      expect((await enviarFoto('nao-existe', [1, 2, 3])).statusCode, 404);
     });
 
     test('I18 foto de inspecao sem foto responde 404', () async {

@@ -11,9 +11,11 @@ sealed class EventoFormulario {
 }
 
 class SalvamentoSolicitado extends EventoFormulario {
-  const SalvamentoSolicitado(this.inspecao);
+  const SalvamentoSolicitado(this.inspecao, {this.foto});
 
   final Inspecao inspecao;
+
+  final FotoLocal? foto;
 }
 
 sealed class EstadoFormulario {
@@ -35,11 +37,17 @@ class FormularioInvalido extends EstadoFormulario {
 }
 
 class FormularioSalvo extends EstadoFormulario {
-  const FormularioSalvo(this.inspecao, {required this.cadastrada});
+  const FormularioSalvo(
+    this.inspecao, {
+    required this.cadastrada,
+    this.avisoFoto,
+  });
 
   final Inspecao inspecao;
 
   final bool cadastrada;
+
+  final String? avisoFoto;
 }
 
 class FormularioFalhou extends EstadoFormulario {
@@ -65,10 +73,23 @@ class FormularioBloc extends Bloc<EventoFormulario, EstadoFormulario> {
 
       final cadastrada = inspecao.id.isEmpty;
       try {
-        final gravada = cadastrada
+        var gravada = cadastrada
             ? await _escritor.cadastrarInspecao(inspecao)
             : await _escritor.atualizarInspecao(inspecao);
-        emit(FormularioSalvo(gravada, cadastrada: cadastrada));
+
+        String? avisoFoto;
+        if (evento.foto != null) {
+          try {
+            gravada = await _escritor.enviarFoto(gravada.id, evento.foto!);
+          } on Falha catch (falha) {
+
+            avisoFoto = 'A inspeção foi salva, mas a foto não subiu: '
+                '${falha.mensagem}';
+          }
+        }
+
+        emit(FormularioSalvo(gravada,
+            cadastrada: cadastrada, avisoFoto: avisoFoto));
       } on Falha catch (falha) {
         emit(FormularioFalhou(falha.mensagem));
       }

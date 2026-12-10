@@ -4,6 +4,7 @@ import 'package:app/funcionalidades/monitoramento/apresentacao/comando_bloc.dart
 import 'package:app/funcionalidades/monitoramento/apresentacao/telemetria_bloc.dart';
 import 'package:app/funcionalidades/monitoramento/dominio/contratos.dart';
 import 'package:app/nucleo/falhas.dart';
+import 'package:app/nucleo/notificacoes.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:compartilhado/modelos.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,14 @@ class FonteFalsa implements FonteTelemetria {
 
 class EmissorFalso extends Mock implements EmissorComando {}
 
+class NotificadorFalso extends Mock implements Notificador {}
+
+Telemetria comBloqueio(Telemetria base, {required bool ativo, double nivel = 10}) =>
+    base.copiarCom(
+      reservatorio: base.reservatorio
+          .copiarCom(nivel: nivel, bloqueioAtivo: ativo),
+    );
+
 final telemetria = Telemetria(
   reservatorio:
       const Reservatorio(nivel: 70, capacidadeLitros: 50000, bloqueioAtivo: false),
@@ -44,15 +53,18 @@ Future<void> _inscrever() =>
 void main() {
   late FonteFalsa fonte;
   late EmissorFalso emissor;
+  late NotificadorFalso notificador;
 
   setUp(() {
     fonte = FonteFalsa();
     emissor = EmissorFalso();
+    notificador = NotificadorFalso();
+    when(() => notificador.avisarBloqueio(any())).thenAnswer((_) async {});
   });
 
   blocTest<TelemetriaBloc, EstadoTelemetria>(
     'telemetria empurrada pela fonte produz o estado carregado',
-    build: () => TelemetriaBloc(fonte),
+    build: () => TelemetriaBloc(fonte, notificador),
     act: (bloc) async {
       bloc.add(const MonitoramentoIniciado());
       await _inscrever();
@@ -65,7 +77,7 @@ void main() {
 
   blocTest<TelemetriaBloc, EstadoTelemetria>(
     'perda de contato desconecta sem perder a ultima leitura conhecida',
-    build: () => TelemetriaBloc(fonte),
+    build: () => TelemetriaBloc(fonte, notificador),
     seed: () => TelemetriaCarregada(telemetria),
     act: (bloc) async {
       bloc.add(const MonitoramentoIniciado());
@@ -82,7 +94,7 @@ void main() {
 
   blocTest<TelemetriaBloc, EstadoTelemetria>(
     'depois da queda, a leitura seguinte reconecta a tela sozinha',
-    build: () => TelemetriaBloc(fonte),
+    build: () => TelemetriaBloc(fonte, notificador),
     act: (bloc) async {
       bloc.add(const MonitoramentoIniciado());
       await _inscrever();
@@ -93,6 +105,51 @@ void main() {
     },
     wait: const Duration(milliseconds: 50),
     expect: () => [isA<TelemetriaDesconectada>(), isA<TelemetriaCarregada>()],
+  );
+
+  blocTest<TelemetriaBloc, EstadoTelemetria>(
+    'a virada para bloqueado dispara a notificacao local uma vez',
+    build: () => TelemetriaBloc(fonte, notificador),
+    act: (bloc) async {
+      bloc.add(const MonitoramentoIniciado());
+      await _inscrever();
+      fonte.controlador.add(comBloqueio(telemetria, ativo: false, nivel: 20));
+      await _inscrever();
+      fonte.controlador.add(comBloqueio(telemetria, ativo: true, nivel: 12));
+    },
+    wait: const Duration(milliseconds: 50),
+    verify: (_) =>
+        verify(() => notificador.avisarBloqueio(12)).called(1),
+  );
+
+  blocTest<TelemetriaBloc, EstadoTelemetria>(
+    'bloqueio que continua ativo nao notifica a cada ciclo',
+    build: () => TelemetriaBloc(fonte, notificador),
+    act: (bloc) async {
+      bloc.add(const MonitoramentoIniciado());
+      await _inscrever();
+      fonte.controlador.add(comBloqueio(telemetria, ativo: false, nivel: 20));
+      await _inscrever();
+      fonte.controlador.add(comBloqueio(telemetria, ativo: true, nivel: 12));
+      await _inscrever();
+      fonte.controlador.add(comBloqueio(telemetria, ativo: true, nivel: 11));
+      await _inscrever();
+      fonte.controlador.add(comBloqueio(telemetria, ativo: true, nivel: 10));
+    },
+    wait: const Duration(milliseconds: 60),
+    verify: (_) => verify(() => notificador.avisarBloqueio(any())).called(1),
+  );
+
+  blocTest<TelemetriaBloc, EstadoTelemetria>(
+    'abrir o aplicativo ja bloqueado nao e transicao, entao nao notifica',
+    build: () => TelemetriaBloc(fonte, notificador),
+    act: (bloc) async {
+      bloc.add(const MonitoramentoIniciado());
+      await _inscrever();
+      fonte.controlador.add(comBloqueio(telemetria, ativo: true, nivel: 9));
+    },
+    wait: const Duration(milliseconds: 50),
+    verify: (_) => verifyNever(() => notificador.avisarBloqueio(any())),
   );
 
   blocTest<ComandoBloc, EstadoComando>(

@@ -74,6 +74,20 @@ class ApiInspecoes implements LeitorInspecoes, EscritorInspecoes {
     return Inspecao.fromJson(jsonDecode(resposta.body) as Map<String, dynamic>);
   }
 
+  @override
+  Future<Inspecao> enviarFoto(String id, FotoLocal foto) async {
+    final resposta = await _executar(() => _cliente.post(
+          Uri.parse('$endereco/inspecoes/$id/foto'),
+          headers: {'content-type': foto.tipo},
+          body: foto.bytes,
+        ));
+
+    if (resposta.statusCode != 200) {
+      throw FalhaComunicacao(_motivo(resposta));
+    }
+    return Inspecao.fromJson(jsonDecode(resposta.body) as Map<String, dynamic>);
+  }
+
   String _motivo(http.Response resposta) {
     try {
       final corpo = jsonDecode(resposta.body) as Map<String, dynamic>;

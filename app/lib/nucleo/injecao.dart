@@ -9,11 +9,15 @@ import '../funcionalidades/monitoramento/dados/api_fazenda.dart';
 import '../funcionalidades/monitoramento/dados/canal_fazenda.dart';
 import '../funcionalidades/eventos/apresentacao/eventos_bloc.dart';
 import '../funcionalidades/eventos/dominio/contratos.dart';
+import '../funcionalidades/inspecoes/apresentacao/campo_bloc.dart';
 import '../funcionalidades/inspecoes/apresentacao/formulario_bloc.dart';
 import '../funcionalidades/inspecoes/apresentacao/inspecoes_bloc.dart';
 import '../funcionalidades/inspecoes/dados/api_inspecoes.dart';
+import '../funcionalidades/inspecoes/dados/camera_do_aparelho.dart';
+import '../funcionalidades/inspecoes/dados/gps_do_aparelho.dart';
 import '../funcionalidades/inspecoes/dominio/contratos.dart';
 import '../funcionalidades/monitoramento/dominio/contratos.dart';
+import 'notificacoes.dart';
 
 final GetIt servicos = GetIt.instance;
 
@@ -35,9 +39,14 @@ void registrarDependencias() {
       .registerLazySingleton<EscritorInspecoes>(() => servicos<ApiInspecoes>());
   servicos.registerFactory<FonteTelemetria>(() => CanalFazenda(servicos()));
 
-  servicos.registerFactory(() => TelemetriaBloc(servicos()));
+  servicos.registerLazySingleton<CameraDoAparelho>(CameraDoAparelho.new);
+  servicos.registerLazySingleton<GpsDoAparelho>(GpsDoAparelho.new);
+  servicos.registerLazySingleton<Notificador>(Notificador.new);
+
+  servicos.registerFactory(() => TelemetriaBloc(servicos(), servicos()));
   servicos.registerFactory(() => ComandoBloc(servicos()));
   servicos.registerFactory(() => EventosBloc(servicos()));
   servicos.registerFactory(() => InspecoesBloc(servicos(), servicos()));
   servicos.registerFactory(() => FormularioBloc(servicos()));
+  servicos.registerFactory(() => CampoBloc(servicos(), servicos()));
 }

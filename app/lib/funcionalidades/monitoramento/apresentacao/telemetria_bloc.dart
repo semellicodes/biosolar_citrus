@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:compartilhado/modelos.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../nucleo/notificacoes.dart';
 import '../dominio/contratos.dart';
 
 sealed class EventoTelemetria {
@@ -52,7 +53,8 @@ class TelemetriaDesconectada extends EstadoTelemetria {
 }
 
 class TelemetriaBloc extends Bloc<EventoTelemetria, EstadoTelemetria> {
-  TelemetriaBloc(this._fonte) : super(const TelemetriaCarregando()) {
+  TelemetriaBloc(this._fonte, this._notificador)
+      : super(const TelemetriaCarregando()) {
     on<MonitoramentoIniciado>((_, _) {
       _inscricao?.cancel();
       _inscricao = _fonte.atualizacoes.listen(
@@ -62,14 +64,24 @@ class TelemetriaBloc extends Bloc<EventoTelemetria, EstadoTelemetria> {
       _fonte.conectar();
     });
 
-    on<TelemetriaRecebida>((evento, emit) => emit(TelemetriaCarregada(
-        evento.telemetria,
-        emTempoReal: _fonte.emTempoReal)));
+    on<TelemetriaRecebida>((evento, emit) {
+
+      final antes = state.ultima?.reservatorio.bloqueioAtivo;
+      final agora = evento.telemetria.reservatorio.bloqueioAtivo;
+      if (antes == false && agora) {
+        _notificador.avisarBloqueio(evento.telemetria.reservatorio.nivel);
+      }
+
+      emit(TelemetriaCarregada(evento.telemetria,
+          emTempoReal: _fonte.emTempoReal));
+    });
 
     on<ContatoPerdido>((_, emit) => emit(TelemetriaDesconectada(state.ultima)));
   }
 
   final FonteTelemetria _fonte;
+
+  final Notificador _notificador;
 
   StreamSubscription<Telemetria>? _inscricao;
 
