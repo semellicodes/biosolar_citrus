@@ -11,6 +11,11 @@ abstract interface class LeitorPrevisao {
   Future<Previsao> obterPrevisao();
 }
 
+abstract interface class LeitorProducao {
+
+  Future<ProducaoMunicipal> obterProducao();
+}
+
 abstract interface class FonteTelemetria {
 
   Stream<Telemetria> get atualizacoes;

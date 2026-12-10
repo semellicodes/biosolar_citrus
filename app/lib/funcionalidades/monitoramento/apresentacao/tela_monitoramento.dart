@@ -9,6 +9,7 @@ import '../../eventos/apresentacao/tela_eventos.dart';
 import '../../inspecoes/apresentacao/tela_inspecoes.dart';
 import 'comando_bloc.dart';
 import 'previsao_bloc.dart';
+import 'producao_bloc.dart';
 import 'telemetria_bloc.dart';
 
 const double _larguraMaxima = 1100;
@@ -181,6 +182,8 @@ class _Painel extends StatelessWidget {
                               ),
                               SizedBox(height: celular ? Espaco.m : Espaco.g),
                               const _CartaoPrevisao(),
+                              SizedBox(height: celular ? Espaco.m : Espaco.g),
+                              const _CartaoProducao(),
                               SizedBox(height: celular ? Espaco.m : Espaco.g),
                               Padding(
                                 padding: const EdgeInsets.only(
@@ -1039,5 +1042,157 @@ class _RecomendacaoDeChuva extends StatelessWidget {
             ),
           ],
         ),
+      );
+}
+
+/// Separador de milhar na mao, que o projeto nao carrega intl so por isto.
+String _milhar(double valor) {
+  final inteiro = valor.round().toString();
+  final partes = <String>[];
+
+  for (var fim = inteiro.length; fim > 0; fim -= 3) {
+    partes.insert(0, inteiro.substring(fim - 3 < 0 ? 0 : fim - 3, fim));
+  }
+
+  return partes.join('.');
+}
+
+class _CartaoProducao extends StatelessWidget {
+  const _CartaoProducao();
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<ProducaoBloc, EstadoProducao>(
+        builder: (context, estado) {
+          if (estado is! ProducaoPronta) {
+            if (estado is ProducaoIndisponivel) {
+
+              return Cartao(
+                child: Row(
+                  children: [
+                    const Icon(Icons.agriculture_outlined,
+                        size: 18, color: Cores.textoTerciario),
+                    const SizedBox(width: Espaco.p),
+                    Expanded(
+                      child: Text(
+                        'Produção agrícola do município indisponível agora.',
+                        style: Fontes.corpo(Cores.textoTerciario, tamanho: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return const SizedBox.shrink();
+          }
+
+          final producao = estado.producao;
+
+          return Cartao(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text('PRODUÇÃO ${producao.ano}', style: Fontes.secao()),
+                    const SizedBox(width: Espaco.p),
+                    Expanded(
+                      child: Text(
+                        producao.municipio,
+                        style: Fontes.corpo(Cores.textoTerciario, tamanho: 12),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                      ),
+                    ),
+                  ],
+                ),
+
+                for (final cultura in producao.culturas) ...[
+                  const SizedBox(height: Espaco.m),
+                  _LinhaDaCultura(cultura),
+                ],
+
+                const SizedBox(height: Espaco.m),
+                Text(
+                  'Fonte: ${ProducaoMunicipal.fonte} '
+                  '(${ProducaoMunicipal.detalheDaFonte}), '
+                  'safra de ${producao.ano}.',
+                  style: Fontes.corpo(Cores.textoTerciario, tamanho: 11),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+}
+
+class _LinhaDaCultura extends StatelessWidget {
+  const _LinhaDaCultura(this.cultura);
+
+  final CulturaProduzida cultura;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!cultura.temDado) {
+      return Row(
+        children: [
+          SizedBox(
+            width: 76,
+            child: Text(cultura.produto,
+                style: Fontes.titulo(Cores.textoSecundario, tamanho: 14)),
+          ),
+          Expanded(
+            child: Text('sem lavoura registrada no município neste ano',
+                style: Fontes.corpo(Cores.textoTerciario, tamanho: 12)),
+          ),
+        ],
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 76,
+          child: Text(cultura.produto,
+              style: Fontes.titulo(Cores.texto, tamanho: 14)),
+        ),
+        Expanded(
+          child: Wrap(
+            spacing: Espaco.m,
+            runSpacing: Espaco.xs,
+            children: [
+              if (cultura.toneladas != null)
+                _Medida('${_milhar(cultura.toneladas!)} t', 'produzidas'),
+              if (cultura.areaColhidaHa != null)
+                _Medida('${_milhar(cultura.areaColhidaHa!)} ha', 'colhidos'),
+              if (cultura.rendimentoKgPorHa != null)
+                _Medida('${_milhar(cultura.rendimentoKgPorHa!)} kg/ha',
+                    'rendimento'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Medida extends StatelessWidget {
+  const _Medida(this.valor, this.rotulo);
+
+  final String valor;
+  final String rotulo;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(valor, style: Fontes.valor(16, Cores.texto)),
+          Text(rotulo,
+              style: Fontes.corpo(Cores.textoTerciario, tamanho: 11)),
+        ],
       );
 }

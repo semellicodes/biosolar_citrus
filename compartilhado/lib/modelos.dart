@@ -455,3 +455,75 @@ class Previsao {
         'valeAdiarIrrigacao': valeAdiarIrrigacao,
       };
 }
+
+class CulturaProduzida {
+  const CulturaProduzida({
+    required this.produto,
+    this.toneladas,
+    this.areaColhidaHa,
+    this.rendimentoKgPorHa,
+  });
+
+  final String produto;
+
+  final double? toneladas;
+  final double? areaColhidaHa;
+  final double? rendimentoKgPorHa;
+
+  bool get temDado =>
+      toneladas != null || areaColhidaHa != null || rendimentoKgPorHa != null;
+
+  factory CulturaProduzida.fromJson(Map<String, dynamic> json) =>
+      CulturaProduzida(
+        produto: json['produto'] as String,
+        toneladas: (json['toneladas'] as num?)?.toDouble(),
+        areaColhidaHa: (json['areaColhidaHa'] as num?)?.toDouble(),
+        rendimentoKgPorHa: (json['rendimentoKgPorHa'] as num?)?.toDouble(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'produto': produto,
+        'toneladas': toneladas,
+        'areaColhidaHa': areaColhidaHa,
+        'rendimentoKgPorHa': rendimentoKgPorHa,
+      };
+}
+
+class ProducaoMunicipal {
+  const ProducaoMunicipal({
+    required this.municipio,
+    required this.ano,
+    required this.culturas,
+    required this.atualizadaEm,
+  });
+
+  static const String fonte = 'IBGE, Produção Agrícola Municipal';
+
+  static const String detalheDaFonte = 'SIDRA, tabela 5457';
+
+  final String municipio;
+  final int ano;
+  final List<CulturaProduzida> culturas;
+  final DateTime atualizadaEm;
+
+  bool get temAlgumDado => culturas.any((cultura) => cultura.temDado);
+
+  factory ProducaoMunicipal.fromJson(Map<String, dynamic> json) =>
+      ProducaoMunicipal(
+        municipio: json['municipio'] as String,
+        ano: json['ano'] as int,
+        culturas: (json['culturas'] as List)
+            .map((c) => CulturaProduzida.fromJson(c as Map<String, dynamic>))
+            .toList(),
+        atualizadaEm: DateTime.parse(json['atualizadaEm'] as String),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'municipio': municipio,
+        'ano': ano,
+        'culturas': [for (final cultura in culturas) cultura.toJson()],
+        'atualizadaEm': atualizadaEm.toIso8601String(),
+        'fonte': fonte,
+        'detalheDaFonte': detalheDaFonte,
+      };
+}

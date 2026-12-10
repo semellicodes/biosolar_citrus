@@ -238,7 +238,37 @@ comando de operador.
 | `POST /simulacao/velocidade` | `{"acelerada":true}` liga o modo demonstração |
 | `POST /simulacao/chuva` | `{"chovendo":true}` liga o modo chuva |
 | `POST /simulacao/reset` | Devolve a simulação ao estado inicial |
+| `GET /previsao` | Previsão do tempo da fazenda, com cache de 10 minutos |
+| `GET /producao` | Produção agrícola do município, com cache de 12 horas |
 | `WS /stream` | Empurra a telemetria a cada ciclo |
+
+### Fontes de dados externos
+
+A telemetria de umidade e reservatório é simulada, e isso está dito na tela.
+Os dois dados abaixo são reais e vêm de fontes públicas, consumidas **pelo
+servidor**, nunca pelo aplicativo, para concentrar o acesso em um ponto só,
+não multiplicar chamadas por aparelho aberto e permitir cache.
+
+| Dado | Órgão e pesquisa | Endereço |
+| --- | --- | --- |
+| Previsão do tempo por hora de Capitão Poço, PA | Open-Meteo, previsão numérica aberta | `https://api.open-meteo.com/v1/forecast` |
+| Produção de laranja e limão de Capitão Poço, PA | IBGE, Produção Agrícola Municipal, tabela 5457 do SIDRA | `https://apisidra.ibge.gov.br/values` |
+
+A consulta ao SIDRA usada é:
+
+```
+https://apisidra.ibge.gov.br/values/t/5457/n6/1502301/v/214,216,112/p/last/c782/40151,40152
+```
+
+Onde `t` é a tabela, `n6` o município pelo código do IBGE (1502301, Capitão
+Poço), `v` as variáveis (214 quantidade produzida, 216 área colhida, 112
+rendimento médio), `p/last` a safra mais recente publicada, e `c782` o produto
+da lavoura (40151 laranja, 40152 limão). Os códigos saíram dos metadados em
+`https://servicodados.ibge.gov.br/api/v3/agregados/5457/metadados` e da API de
+localidades em `https://servicodados.ibge.gov.br/api/v1/localidades/municipios`.
+
+O ano de referência e a fonte aparecem no cartão do painel junto com os
+números, porque dado oficial sem a fonte ao lado não serve para citar.
 
 ## Arquitetura
 

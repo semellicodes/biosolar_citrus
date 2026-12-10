@@ -6,6 +6,7 @@ import 'package:compartilhado/modelos.dart';
 import 'package:shelf/shelf_io.dart' as io;
 import 'package:servidor/aplicacao/servico_simulacao.dart';
 import 'package:servidor/infraestrutura/cliente_open_meteo.dart';
+import 'package:servidor/infraestrutura/cliente_sidra.dart';
 import 'package:servidor/infraestrutura/repositorio_memoria.dart';
 import 'package:servidor/infraestrutura/repositorio_sqlite.dart';
 import 'package:servidor/infraestrutura/rotas_http.dart';
@@ -33,6 +34,12 @@ Future<void> main(List<String> argumentos) async {
         ClienteOpenMeteo.longitudePadrao,
     local: Platform.environment['LOCAL'] ?? ClienteOpenMeteo.localPadrao,
   );
+
+  final producao = ClienteSidra(
+    municipio: Platform.environment['MUNICIPIO'] ?? ClienteSidra.municipioPadrao,
+    nomeDoMunicipio:
+        Platform.environment['LOCAL'] ?? ClienteSidra.nomePadrao,
+  );
   final simulacao = ServicoSimulacao(repositorio);
 
   simulacao.atualizacoes.listen((estado) {
@@ -59,7 +66,8 @@ Future<void> main(List<String> argumentos) async {
     simulacao.iniciar();
   }
   final servidor = await io.serve(
-      criarRotas(simulacao, repositorio, inspecoes, previsao: previsao),
+      criarRotas(simulacao, repositorio, inspecoes,
+          previsao: previsao, producao: producao),
       '0.0.0.0',
       8080);
   print('Servidor em http://${servidor.address.host}:${servidor.port}, '

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/funcionalidades/monitoramento/apresentacao/comando_bloc.dart';
 import 'package:app/funcionalidades/monitoramento/apresentacao/previsao_bloc.dart';
+import 'package:app/funcionalidades/monitoramento/apresentacao/producao_bloc.dart';
 import 'package:app/funcionalidades/monitoramento/apresentacao/telemetria_bloc.dart';
 import 'package:app/funcionalidades/monitoramento/dominio/contratos.dart';
 import 'package:app/nucleo/falhas.dart';
@@ -33,6 +34,26 @@ class EmissorFalso extends Mock implements EmissorComando {}
 class NotificadorFalso extends Mock implements Notificador {}
 
 class LeitorPrevisaoFalso extends Mock implements LeitorPrevisao {}
+
+class LeitorProducaoFalso extends Mock implements LeitorProducao {}
+
+ProducaoMunicipal producaoCom({
+  double? laranja = 212400,
+  double? limao,
+}) =>
+    ProducaoMunicipal(
+      municipio: 'Capitão Poço, PA',
+      ano: 2025,
+      culturas: [
+        CulturaProduzida(
+            produto: 'Laranja',
+            toneladas: laranja,
+            areaColhidaHa: laranja == null ? null : 12000,
+            rendimentoKgPorHa: laranja == null ? null : 17700),
+        CulturaProduzida(produto: 'Limão', toneladas: limao),
+      ],
+      atualizadaEm: DateTime(2026, 12, 10),
+    );
 
 Previsao previsaoCom({
   double temperatura = 31,
@@ -270,6 +291,53 @@ void main() {
         isA<PrevisaoIndisponivel>()
             .having((e) => e.ultima?.temperatura, 'ultima temperatura', 29),
       ],
+    );
+  });
+
+  group('producao do municipio no painel', () {
+    late LeitorProducaoFalso producoes;
+
+    setUp(() => producoes = LeitorProducaoFalso());
+
+    blocTest<ProducaoBloc, EstadoProducao>(
+      'C01 producao do IBGE chega pronta, com ano e culturas',
+      build: () {
+        when(() => producoes.obterProducao())
+            .thenAnswer((_) async => producaoCom());
+        return ProducaoBloc(producoes);
+      },
+      act: (bloc) => bloc.add(const ProducaoPedida()),
+      wait: const Duration(milliseconds: 20),
+      expect: () => [
+        isA<ProducaoPronta>()
+            .having((e) => e.producao.ano, 'ano', 2025)
+            .having((e) => e.producao.culturas.first.toneladas, 'laranja',
+                212400),
+      ],
+    );
+
+    blocTest<ProducaoBloc, EstadoProducao>(
+      'C02 municipio sem dado nenhum some do painel em vez de mostrar vazio',
+      build: () {
+        when(() => producoes.obterProducao())
+            .thenAnswer((_) async => producaoCom(laranja: null));
+        return ProducaoBloc(producoes);
+      },
+      act: (bloc) => bloc.add(const ProducaoPedida()),
+      wait: const Duration(milliseconds: 20),
+      expect: () => [isA<ProducaoIndisponivel>()],
+    );
+
+    blocTest<ProducaoBloc, EstadoProducao>(
+      'C03 IBGE fora do ar vira indisponivel, sem derrubar o painel',
+      build: () {
+        when(() => producoes.obterProducao())
+            .thenThrow(const FalhaComunicacao('Servidor respondeu 503.'));
+        return ProducaoBloc(producoes);
+      },
+      act: (bloc) => bloc.add(const ProducaoPedida()),
+      wait: const Duration(milliseconds: 20),
+      expect: () => [isA<ProducaoIndisponivel>()],
     );
   });
 }

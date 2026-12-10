@@ -13,7 +13,12 @@ const String enderecoServidor =
     String.fromEnvironment('SERVIDOR', defaultValue: 'http://localhost:8080');
 
 class ApiFazenda
-    implements LeitorTelemetria, LeitorEventos, LeitorPrevisao, EmissorComando {
+    implements
+        LeitorTelemetria,
+        LeitorEventos,
+        LeitorPrevisao,
+        LeitorProducao,
+        EmissorComando {
   ApiFazenda({http.Client? cliente, this.endereco = enderecoServidor})
       : _cliente = cliente ?? http.Client();
 
@@ -30,6 +35,13 @@ class ApiFazenda
   Future<Previsao> obterPrevisao() async {
     final resposta = await _pegar('/previsao');
     return Previsao.fromJson(jsonDecode(resposta) as Map<String, dynamic>);
+  }
+
+  @override
+  Future<ProducaoMunicipal> obterProducao() async {
+    final resposta = await _pegar('/producao');
+    return ProducaoMunicipal.fromJson(
+        jsonDecode(resposta) as Map<String, dynamic>);
   }
 
   @override

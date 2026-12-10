@@ -9,9 +9,11 @@ import 'package:shelf_router/shelf_router.dart';
 
 import '../aplicacao/servico_simulacao.dart';
 import '../dominio/fonte_previsao.dart';
+import '../dominio/fonte_producao.dart';
 import '../dominio/repositorio_fazenda.dart';
 import '../dominio/repositorio_inspecoes.dart';
 import 'cliente_open_meteo.dart';
+import 'cliente_sidra.dart';
 import 'canal_websocket.dart';
 
 Response _json(Object corpo, {int status = 200}) => Response(
@@ -100,6 +102,7 @@ Handler criarRotas(
   RepositorioInspecoes inspecoes, {
   String pastaFotos = pastaFotosPadrao,
   FontePrevisao? previsao,
+  FonteProducao? producao,
 }) {
   final rotas = Router();
 
@@ -323,6 +326,25 @@ Handler criarRotas(
 
       return _json({
         'erro': 'previsao_indisponivel',
+        'mensagem': falha.mensagem,
+      }, status: 503);
+    }
+  });
+
+  rotas.get('/producao', (Request _) async {
+    if (producao == null) {
+      return _json({
+        'erro': 'producao_indisponivel',
+        'mensagem': 'Servidor sem fonte de produção configurada.',
+      }, status: 503);
+    }
+
+    try {
+      return _json((await producao.producao()).toJson());
+    } on FalhaProducao catch (falha) {
+
+      return _json({
+        'erro': 'producao_indisponivel',
         'mensagem': falha.mensagem,
       }, status: 503);
     }

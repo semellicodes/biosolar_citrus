@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../funcionalidades/monitoramento/apresentacao/comando_bloc.dart';
 import '../funcionalidades/monitoramento/apresentacao/previsao_bloc.dart';
+import '../funcionalidades/monitoramento/apresentacao/producao_bloc.dart';
 import '../funcionalidades/monitoramento/apresentacao/telemetria_bloc.dart';
 import '../funcionalidades/monitoramento/dados/api_fazenda.dart';
 import '../funcionalidades/monitoramento/dados/canal_fazenda.dart';
@@ -35,6 +36,7 @@ void registrarDependencias() {
   servicos.registerLazySingleton<EmissorComando>(() => servicos<ApiFazenda>());
   servicos.registerLazySingleton<LeitorEventos>(() => servicos<ApiFazenda>());
   servicos.registerLazySingleton<LeitorPrevisao>(() => servicos<ApiFazenda>());
+  servicos.registerLazySingleton<LeitorProducao>(() => servicos<ApiFazenda>());
   servicos
       .registerLazySingleton<LeitorInspecoes>(() => servicos<ApiInspecoes>());
   servicos
@@ -49,6 +51,7 @@ void registrarDependencias() {
   servicos.registerFactory(() => ComandoBloc(servicos()));
   servicos.registerFactory(() => EventosBloc(servicos()));
   servicos.registerFactory(() => PrevisaoBloc(servicos()));
+  servicos.registerFactory(() => ProducaoBloc(servicos()));
   servicos.registerFactory(() => InspecoesBloc(servicos(), servicos()));
   servicos.registerFactory(() => FormularioBloc(servicos()));
   servicos.registerFactory(() => CampoBloc(servicos(), servicos()));
