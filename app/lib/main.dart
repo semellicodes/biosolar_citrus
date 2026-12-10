@@ -10,6 +10,7 @@ import 'funcionalidades/inspecoes/apresentacao/tela_formulario_inspecao.dart';
 import 'funcionalidades/inspecoes/apresentacao/tela_inspecoes.dart';
 import 'funcionalidades/monitoramento/apresentacao/comando_bloc.dart';
 import 'funcionalidades/monitoramento/apresentacao/tela_monitoramento.dart';
+import 'funcionalidades/monitoramento/apresentacao/previsao_bloc.dart';
 import 'funcionalidades/monitoramento/apresentacao/telemetria_bloc.dart';
 import 'nucleo/injecao.dart';
 import 'nucleo/notificacoes.dart';
@@ -36,6 +37,10 @@ Future<void> main() async {
                     ..add(const MonitoramentoIniciado()),
             ),
             BlocProvider(create: (_) => servicos<ComandoBloc>()),
+            BlocProvider(
+              create: (_) =>
+                  servicos<PrevisaoBloc>()..add(const PrevisaoAberta()),
+            ),
           ],
           child: const TelaMonitoramento(),
         ),

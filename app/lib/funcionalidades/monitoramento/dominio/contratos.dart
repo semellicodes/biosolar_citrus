@@ -6,6 +6,11 @@ abstract interface class LeitorTelemetria {
   Future<Telemetria> obterTelemetria();
 }
 
+abstract interface class LeitorPrevisao {
+
+  Future<Previsao> obterPrevisao();
+}
+
 abstract interface class FonteTelemetria {
 
   Stream<Telemetria> get atualizacoes;

@@ -12,7 +12,8 @@ import '../dominio/contratos.dart';
 const String enderecoServidor =
     String.fromEnvironment('SERVIDOR', defaultValue: 'http://localhost:8080');
 
-class ApiFazenda implements LeitorTelemetria, LeitorEventos, EmissorComando {
+class ApiFazenda
+    implements LeitorTelemetria, LeitorEventos, LeitorPrevisao, EmissorComando {
   ApiFazenda({http.Client? cliente, this.endereco = enderecoServidor})
       : _cliente = cliente ?? http.Client();
 
@@ -23,6 +24,12 @@ class ApiFazenda implements LeitorTelemetria, LeitorEventos, EmissorComando {
   Future<Telemetria> obterTelemetria() async {
     final resposta = await _pegar('/telemetria');
     return Telemetria.fromJson(jsonDecode(resposta) as Map<String, dynamic>);
+  }
+
+  @override
+  Future<Previsao> obterPrevisao() async {
+    final resposta = await _pegar('/previsao');
+    return Previsao.fromJson(jsonDecode(resposta) as Map<String, dynamic>);
   }
 
   @override

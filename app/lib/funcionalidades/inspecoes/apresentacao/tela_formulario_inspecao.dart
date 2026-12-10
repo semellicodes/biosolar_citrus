@@ -185,13 +185,18 @@ class _EstadoTelaFormulario extends State<TelaFormularioInspecao> {
               const SizedBox(height: Espaco.p),
               Cartao(
                 preenchimento: EdgeInsets.zero,
-                child: ListTile(
-                  leading: const Icon(Icons.event, color: Cores.textoSecundario),
-                  title: Text(_dataPorExtenso(_dataHora),
-                      style: Fontes.titulo(Cores.texto, tamanho: 16)),
-                  trailing: Text('Alterar',
-                      style: Fontes.corpo(Cores.verde, tamanho: 13)),
-                  onTap: _escolherData,
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(Raio.card),
+                  child: ListTile(
+                    leading:
+                        const Icon(Icons.event, color: Cores.textoSecundario),
+                    title: Text(_dataPorExtenso(_dataHora),
+                        style: Fontes.titulo(Cores.texto, tamanho: 16)),
+                    trailing: Text('Alterar',
+                        style: Fontes.corpo(Cores.verde, tamanho: 13)),
+                    onTap: _escolherData,
+                  ),
                 ),
               ),
 

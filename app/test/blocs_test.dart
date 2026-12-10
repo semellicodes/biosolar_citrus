@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/funcionalidades/monitoramento/apresentacao/comando_bloc.dart';
+import 'package:app/funcionalidades/monitoramento/apresentacao/previsao_bloc.dart';
 import 'package:app/funcionalidades/monitoramento/apresentacao/telemetria_bloc.dart';
 import 'package:app/funcionalidades/monitoramento/dominio/contratos.dart';
 import 'package:app/nucleo/falhas.dart';
@@ -30,6 +31,31 @@ class FonteFalsa implements FonteTelemetria {
 class EmissorFalso extends Mock implements EmissorComando {}
 
 class NotificadorFalso extends Mock implements Notificador {}
+
+class LeitorPrevisaoFalso extends Mock implements LeitorPrevisao {}
+
+Previsao previsaoCom({
+  double temperatura = 31,
+  double chuvaAgora = 0,
+  List<double> chuva = const [0, 0, 0],
+  List<int> chances = const [10, 20, 15],
+}) {
+  final inicio = DateTime(2026, 12, 10, 15);
+  return Previsao(
+    temperatura: temperatura,
+    precipitacaoAtual: chuvaAgora,
+    horas: [
+      for (var i = 0; i < chuva.length; i++)
+        HoraPrevista(
+          hora: inicio.add(Duration(hours: i)),
+          precipitacao: chuva[i],
+          chanceChuva: chances[i],
+          temperatura: temperatura,
+        ),
+    ],
+    atualizadaEm: inicio,
+  );
+}
 
 Telemetria comBloqueio(Telemetria base, {required bool ativo, double nivel = 10}) =>
     base.copiarCom(
@@ -178,4 +204,72 @@ void main() {
     expect: () => [isA<ComandoEnviando>(), isA<SistemaPausado>()],
     verify: (_) => verify(() => emissor.pausarSimulacao()).called(1),
   );
+
+  group('previsao no painel', () {
+    late LeitorPrevisaoFalso previsoes;
+
+    setUp(() => previsoes = LeitorPrevisaoFalso());
+
+    blocTest<PrevisaoBloc, EstadoPrevisao>(
+      'P01 previsao lida do servidor chega pronta para o painel',
+      build: () {
+        when(() => previsoes.obterPrevisao())
+            .thenAnswer((_) async => previsaoCom(temperatura: 33));
+        return PrevisaoBloc(previsoes);
+      },
+      act: (bloc) => bloc.add(const PrevisaoAberta()),
+      wait: const Duration(milliseconds: 20),
+      expect: () => [
+        isA<PrevisaoPronta>()
+            .having((e) => e.previsao.temperatura, 'temperatura', 33)
+            .having((e) => e.previsao.valeAdiarIrrigacao, 'adiar', isFalse),
+      ],
+    );
+
+    blocTest<PrevisaoBloc, EstadoPrevisao>(
+      'P02 chuva significativa a caminho recomenda adiar a irrigacao',
+      build: () {
+        when(() => previsoes.obterPrevisao()).thenAnswer((_) async =>
+            previsaoCom(chuva: const [0, 3.2, 0], chances: const [20, 85, 40]));
+        return PrevisaoBloc(previsoes);
+      },
+      act: (bloc) => bloc.add(const PrevisaoAberta()),
+      wait: const Duration(milliseconds: 20),
+      expect: () => [
+        isA<PrevisaoPronta>()
+            .having((e) => e.previsao.valeAdiarIrrigacao, 'adiar', isTrue)
+            .having((e) => e.previsao.proximaChuva?.chanceChuva, 'chance', 85),
+      ],
+    );
+
+    blocTest<PrevisaoBloc, EstadoPrevisao>(
+      'P03 previsao fora do ar vira indisponivel, sem derrubar o painel',
+      build: () {
+        when(() => previsoes.obterPrevisao())
+            .thenThrow(const FalhaComunicacao('Servidor respondeu 503.'));
+        return PrevisaoBloc(previsoes);
+      },
+      act: (bloc) => bloc.add(const PrevisaoAberta()),
+      wait: const Duration(milliseconds: 20),
+      expect: () => [
+        isA<PrevisaoIndisponivel>().having((e) => e.ultima, 'ultima', isNull),
+      ],
+    );
+
+    blocTest<PrevisaoBloc, EstadoPrevisao>(
+      'P04 queda depois de ler mantem a ultima previsao conhecida',
+      build: () {
+        when(() => previsoes.obterPrevisao())
+            .thenThrow(const FalhaComunicacao('Servidor inacessível.'));
+        return PrevisaoBloc(previsoes);
+      },
+      seed: () => PrevisaoPronta(previsaoCom(temperatura: 29)),
+      act: (bloc) => bloc.add(const PrevisaoRecarregada()),
+      wait: const Duration(milliseconds: 20),
+      expect: () => [
+        isA<PrevisaoIndisponivel>()
+            .having((e) => e.ultima?.temperatura, 'ultima temperatura', 29),
+      ],
+    );
+  });
 }

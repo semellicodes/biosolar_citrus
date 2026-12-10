@@ -351,3 +351,107 @@ class Inspecao {
         'caminhoFoto': caminhoFoto,
       };
 }
+
+class HoraPrevista {
+  const HoraPrevista({
+    required this.hora,
+    required this.precipitacao,
+    required this.chanceChuva,
+    required this.temperatura,
+  });
+
+  final DateTime hora;
+
+  final double precipitacao;
+
+  final int chanceChuva;
+
+  final double temperatura;
+
+  bool get chuvaSignificativa =>
+      precipitacao >= Previsao.chuvaSignificativaMm ||
+      chanceChuva >= Previsao.chanceAlta;
+
+  factory HoraPrevista.fromJson(Map<String, dynamic> json) => HoraPrevista(
+        hora: DateTime.parse(json['hora'] as String),
+        precipitacao: (json['precipitacao'] as num).toDouble(),
+        chanceChuva: (json['chanceChuva'] as num).toInt(),
+        temperatura: (json['temperatura'] as num).toDouble(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'hora': hora.toIso8601String(),
+        'precipitacao': precipitacao,
+        'chanceChuva': chanceChuva,
+        'temperatura': temperatura,
+      };
+}
+
+class Previsao {
+  const Previsao({
+    required this.temperatura,
+    required this.precipitacaoAtual,
+    required this.horas,
+    required this.atualizadaEm,
+    this.local = 'Capitão Poço, PA',
+  });
+
+  static const double chuvaSignificativaMm = 2;
+
+  static const int chanceAlta = 60;
+
+  static const int horasDeAviso = 6;
+
+  final double temperatura;
+
+  final double precipitacaoAtual;
+
+  final List<HoraPrevista> horas;
+
+  final DateTime atualizadaEm;
+
+  final String local;
+
+  bool get chovendoAgora => precipitacaoAtual > 0;
+
+  List<HoraPrevista> get proximasHoras => horas.take(horasDeAviso).toList();
+
+  HoraPrevista? get proximaChuva {
+    for (final hora in proximasHoras) {
+      if (hora.chuvaSignificativa) return hora;
+    }
+    return null;
+  }
+
+  int get maiorChance => proximasHoras.isEmpty
+      ? 0
+      : proximasHoras
+          .map((h) => h.chanceChuva)
+          .reduce((a, b) => a > b ? a : b);
+
+  double get chuvaPrevistaMm => proximasHoras.fold(
+        0,
+        (total, hora) => total + hora.precipitacao,
+      );
+
+  bool get valeAdiarIrrigacao => proximaChuva != null;
+
+  factory Previsao.fromJson(Map<String, dynamic> json) => Previsao(
+        temperatura: (json['temperatura'] as num).toDouble(),
+        precipitacaoAtual: (json['precipitacaoAtual'] as num).toDouble(),
+        horas: (json['horas'] as List)
+            .map((h) => HoraPrevista.fromJson(h as Map<String, dynamic>))
+            .toList(),
+        atualizadaEm: DateTime.parse(json['atualizadaEm'] as String),
+        local: json['local'] as String? ?? 'Capitão Poço, PA',
+      );
+
+  Map<String, dynamic> toJson() => {
+        'temperatura': temperatura,
+        'precipitacaoAtual': precipitacaoAtual,
+        'horas': horas.map((h) => h.toJson()).toList(),
+        'atualizadaEm': atualizadaEm.toIso8601String(),
+        'local': local,
+        'valeAdiarIrrigacao': valeAdiarIrrigacao,
+      };
+}

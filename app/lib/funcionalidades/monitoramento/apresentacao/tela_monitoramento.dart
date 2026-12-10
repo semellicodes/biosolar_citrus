@@ -8,6 +8,7 @@ import '../../../nucleo/tema.dart';
 import '../../eventos/apresentacao/tela_eventos.dart';
 import '../../inspecoes/apresentacao/tela_inspecoes.dart';
 import 'comando_bloc.dart';
+import 'previsao_bloc.dart';
 import 'telemetria_bloc.dart';
 
 const double _larguraMaxima = 1100;
@@ -179,6 +180,8 @@ class _Painel extends StatelessWidget {
                                 celular: celular,
                               ),
                               SizedBox(height: celular ? Espaco.m : Espaco.g),
+                              const _CartaoPrevisao(),
+                              SizedBox(height: celular ? Espaco.m : Espaco.g),
                               Padding(
                                 padding: const EdgeInsets.only(
                                   left: Espaco.xs,
@@ -327,7 +330,19 @@ class _Topo extends StatelessWidget {
               const SizedBox(height: Espaco.xs),
               contexto,
               const SizedBox(height: Espaco.p),
-              Row(children: [conexao, const Spacer(), ...acoes]),
+              Row(
+                children: [
+                  conexao,
+
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      reverse: true,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: acoes),
+                    ),
+                  ),
+                ],
+              ),
             ],
           );
         }
@@ -836,4 +851,193 @@ class _LinhaTalhao extends StatelessWidget {
       ),
     );
   }
+}
+
+String _horaCurta(DateTime d) => '${d.hour.toString().padLeft(2, '0')}h';
+
+class _CartaoPrevisao extends StatelessWidget {
+  const _CartaoPrevisao();
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<PrevisaoBloc, EstadoPrevisao>(
+        builder: (context, estado) {
+          final previsao = estado.ultima;
+
+          if (previsao == null) {
+            return Cartao(
+              child: Row(
+                children: [
+                  Icon(
+                    estado is PrevisaoIndisponivel
+                        ? Icons.cloud_off
+                        : Icons.cloud_queue,
+                    size: 18,
+                    color: Cores.textoTerciario,
+                  ),
+                  const SizedBox(width: Espaco.p),
+                  Text(
+                    estado is PrevisaoIndisponivel
+                        ? 'Previsão do tempo indisponível agora.'
+                        : 'Buscando a previsão do tempo.',
+                    style: Fontes.corpo(Cores.textoTerciario, tamanho: 13),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final defasada = estado is PrevisaoIndisponivel;
+
+          return Cartao(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text('PREVISÃO', style: Fontes.secao()),
+                    const SizedBox(width: Espaco.p),
+                    Expanded(
+                      child: Text(
+                        previsao.local,
+                        style:
+                            Fontes.corpo(Cores.textoTerciario, tamanho: 12),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (defasada)
+                      const Icon(Icons.cloud_off,
+                          size: 15, color: Cores.textoTerciario),
+                  ],
+                ),
+
+                const SizedBox(height: Espaco.m),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Icon(
+                      previsao.chovendoAgora
+                          ? Icons.water
+                          : previsao.valeAdiarIrrigacao
+                              ? Icons.cloud
+                              : Icons.wb_sunny_outlined,
+                      size: 28,
+                      color: previsao.chovendoAgora || previsao.valeAdiarIrrigacao
+                          ? Cores.azulAgua
+                          : Cores.ambar,
+                    ),
+                    const SizedBox(width: Espaco.m),
+                    Text(
+                      '${previsao.temperatura.toStringAsFixed(0)}°',
+                      style: Fontes.valor(32, Cores.texto),
+                    ),
+                    const SizedBox(width: Espaco.m),
+                    Expanded(
+                      child: Text(
+                        previsao.chovendoAgora
+                            ? 'Chovendo no pomar agora.'
+                            : previsao.proximaChuva != null
+                                ? 'Chuva prevista para as '
+                                    '${_horaCurta(previsao.proximaChuva!.hora)}.'
+                                : 'Sem chuva à vista nas próximas '
+                                    '${Previsao.horasDeAviso} horas.',
+                        style: Fontes.corpo(Cores.textoSecundario, tamanho: 13),
+                      ),
+                    ),
+                  ],
+                ),
+
+                if (previsao.proximasHoras.isNotEmpty) ...[
+                  const SizedBox(height: Espaco.m),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (final hora in previsao.proximasHoras)
+                        Expanded(child: _ColunaDaHora(hora)),
+                    ],
+                  ),
+                ],
+
+                if (previsao.valeAdiarIrrigacao) ...[
+                  const SizedBox(height: Espaco.m),
+                  _RecomendacaoDeChuva(previsao),
+                ],
+              ],
+            ),
+          );
+        },
+      );
+}
+
+class _ColunaDaHora extends StatelessWidget {
+  const _ColunaDaHora(this.hora);
+
+  final HoraPrevista hora;
+
+  static const double _altura = 34;
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = hora.chuvaSignificativa ? Cores.azulAgua : Cores.grafico;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('${hora.chanceChuva}%',
+            style: Fontes.corpo(Cores.textoTerciario, tamanho: 11)),
+        const SizedBox(height: Espaco.xs),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: SizedBox(
+            height: _altura,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                height: (_altura * hora.chanceChuva / 100).clamp(3, _altura),
+                decoration: BoxDecoration(
+                  color: cor,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: Espaco.xs),
+        Text(_horaCurta(hora.hora),
+            style: Fontes.corpo(Cores.textoTerciario, tamanho: 11)),
+      ],
+    );
+  }
+}
+
+class _RecomendacaoDeChuva extends StatelessWidget {
+  const _RecomendacaoDeChuva(this.previsao);
+
+  final Previsao previsao;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(Espaco.p + 2),
+        decoration: BoxDecoration(
+          color: Cores.azulAgua.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(Raio.interno),
+          border: Border.all(color: Cores.azulAgua.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.umbrella, size: 16, color: Cores.azulAgua),
+            const SizedBox(width: Espaco.p),
+            Expanded(
+              child: Text(
+                '${previsao.chuvaPrevistaMm.toStringAsFixed(1)} mm previstos '
+                'até as ${_horaCurta(previsao.proximasHoras.last.hora)}. '
+                'Vale adiar a irrigação e economizar o reservatório.',
+                style: Fontes.corpo(Cores.textoSecundario, tamanho: 12),
+              ),
+            ),
+          ],
+        ),
+      );
 }

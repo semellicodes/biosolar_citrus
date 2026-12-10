@@ -8,8 +8,10 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import '../aplicacao/servico_simulacao.dart';
+import '../dominio/fonte_previsao.dart';
 import '../dominio/repositorio_fazenda.dart';
 import '../dominio/repositorio_inspecoes.dart';
+import 'cliente_open_meteo.dart';
 import 'canal_websocket.dart';
 
 Response _json(Object corpo, {int status = 200}) => Response(
@@ -97,6 +99,7 @@ Handler criarRotas(
   RepositorioFazenda repositorio,
   RepositorioInspecoes inspecoes, {
   String pastaFotos = pastaFotosPadrao,
+  FontePrevisao? previsao,
 }) {
   final rotas = Router();
 
@@ -304,6 +307,25 @@ Handler criarRotas(
             .value;
     return Response.ok(arquivo.readAsBytesSync(),
         headers: {'content-type': tipo});
+  });
+
+  rotas.get('/previsao', (Request _) async {
+    if (previsao == null) {
+      return _json({
+        'erro': 'previsao_indisponivel',
+        'mensagem': 'Servidor sem fonte de previsão configurada.',
+      }, status: 503);
+    }
+
+    try {
+      return _json((await previsao.previsao()).toJson());
+    } on FalhaPrevisao catch (falha) {
+
+      return _json({
+        'erro': 'previsao_indisponivel',
+        'mensagem': falha.mensagem,
+      }, status: 503);
+    }
   });
 
   rotas.get('/stream', canalWebSocket(simulacao));
