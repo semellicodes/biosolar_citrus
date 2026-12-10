@@ -4,3 +4,6 @@ build/
 pubspec.lock
 servidor/dados/
 servidor/dados/biosolar.db
+
+# Lixo do Finder, no macOS
+.DS_Store

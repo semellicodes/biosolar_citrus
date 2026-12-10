@@ -145,9 +145,14 @@ gratuito, a partir do [`Dockerfile`](Dockerfile) deste repositório.
 
 O build acontece com a **raiz do repositório como contexto**, e não a pasta
 `servidor/`, porque o servidor depende do pacote `compartilhado` por caminho
-relativo. O `Dockerfile` compila o executável com a imagem oficial do Dart e
-copia só o binário para uma imagem Debian enxuta, que traz a `libsqlite3` de
-que o pacote `sqlite3` precisa em tempo de execução.
+relativo. A compilação usa `dart build cli`, e não `dart compile exe`, porque
+o pacote `sqlite3` usa *build hooks*, que o `compile` não suporta. O `dart
+build` produz uma pasta `bundle/` com o executável em `bin/` e as bibliotecas
+nativas em `lib/`, incluindo a própria `libsqlite3`, que o executável carrega
+por caminho relativo a ele. Por isso o `Dockerfile` copia o bundle inteiro,
+com a estrutura preservada, e a imagem final não precisa instalar `libsqlite3`
+do sistema: só os certificados, para as chamadas https ao Open-Meteo e ao
+SIDRA.
 
 ### Subir no Render
 
