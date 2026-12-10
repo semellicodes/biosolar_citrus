@@ -1,12 +1,15 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:compartilhado/modelos.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import '../aplicacao/servico_simulacao.dart';
 import '../dominio/repositorio_fazenda.dart';
+import '../dominio/repositorio_inspecoes.dart';
 import 'canal_websocket.dart';
 
 Response _json(Object corpo, {int status = 200}) => Response(
@@ -18,7 +21,7 @@ Response _json(Object corpo, {int status = 200}) => Response(
 Middleware get _cors => (interno) => (requisicao) async {
       const cabecalhos = {
         'access-control-allow-origin': '*',
-        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
         'access-control-allow-headers': 'content-type',
       };
       if (requisicao.method == 'OPTIONS') {
@@ -27,7 +30,69 @@ Middleware get _cors => (interno) => (requisicao) async {
       return (await interno(requisicao)).change(headers: cabecalhos);
     };
 
-Handler criarRotas(ServicoSimulacao simulacao, RepositorioFazenda repositorio) {
+Severidade? _severidade(String? texto) {
+  for (final valor in Severidade.values) {
+    if (valor.name == texto) return valor;
+  }
+  return null;
+}
+
+const Map<String, String> _tiposDeImagem = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
+
+({Inspecao? inspecao, String? erro}) _inspecaoDoCorpo(
+  Map<String, dynamic> corpo,
+  String id,
+) {
+  final talhaoId = corpo['talhaoId'] as String?;
+  final observacao = corpo['observacao'] as String?;
+  if (talhaoId == null || talhaoId.isEmpty || observacao == null) {
+    return (
+      inspecao: null,
+      erro: 'Informe talhaoId (texto), severidade '
+          '(normal, atencao ou critica) e observacao (texto).',
+    );
+  }
+
+  final severidade = _severidade(corpo['severidade'] as String?);
+  if (severidade == null) {
+    return (
+      inspecao: null,
+      erro: 'severidade deve ser normal, atencao ou critica.',
+    );
+  }
+
+  final dataHoraTexto = corpo['dataHora'] as String?;
+  final dataHora =
+      dataHoraTexto == null ? DateTime.now() : DateTime.tryParse(dataHoraTexto);
+  if (dataHora == null) {
+    return (inspecao: null, erro: 'dataHora deve estar no formato ISO 8601.');
+  }
+
+  return (
+    inspecao: Inspecao(
+      id: id,
+      talhaoId: talhaoId,
+      dataHora: dataHora,
+      severidade: severidade,
+      observacao: observacao,
+      latitude: (corpo['latitude'] as num?)?.toDouble(),
+      longitude: (corpo['longitude'] as num?)?.toDouble(),
+      caminhoFoto: corpo['caminhoFoto'] as String?,
+    ),
+    erro: null,
+  );
+}
+
+Handler criarRotas(
+  ServicoSimulacao simulacao,
+  RepositorioFazenda repositorio,
+  RepositorioInspecoes inspecoes,
+) {
   final rotas = Router();
 
   rotas.get('/telemetria', (Request _) => _json(simulacao.telemetria.toJson()));
@@ -90,6 +155,102 @@ Handler criarRotas(ServicoSimulacao simulacao, RepositorioFazenda repositorio) {
     }
     simulacao.definirChuva(chovendo: chovendo);
     return _json(simulacao.telemetria.toJson());
+  });
+
+  rotas.post('/inspecoes', (Request requisicao) async {
+    final corpo =
+        jsonDecode(await requisicao.readAsString()) as Map<String, dynamic>;
+    final lida = _inspecaoDoCorpo(corpo, '');
+    if (lida.inspecao == null) {
+      return _json({
+        'erro': 'requisicao_invalida',
+        'mensagem': lida.erro,
+      }, status: 400);
+    }
+    return _json(inspecoes.cadastrar(lida.inspecao!).toJson(), status: 201);
+  });
+
+  rotas.put('/inspecoes/<id>', (Request requisicao, String id) async {
+    final corpo =
+        jsonDecode(await requisicao.readAsString()) as Map<String, dynamic>;
+    final lida = _inspecaoDoCorpo(corpo, id);
+    if (lida.inspecao == null) {
+      return _json({
+        'erro': 'requisicao_invalida',
+        'mensagem': lida.erro,
+      }, status: 400);
+    }
+
+    final atualizada = inspecoes.atualizar(lida.inspecao!);
+    if (atualizada == null) {
+      return _json({
+        'erro': 'inspecao_nao_encontrada',
+        'mensagem': 'Nenhuma inspecao com id $id.',
+      }, status: 404);
+    }
+    return _json(atualizada.toJson());
+  });
+
+  rotas.get('/inspecoes', (Request requisicao) {
+    final parametros = requisicao.url.queryParameters;
+
+    final severidadeTexto = parametros['severidade'];
+    final severidade = _severidade(severidadeTexto);
+    if (severidadeTexto != null && severidade == null) {
+      return _json({
+        'erro': 'requisicao_invalida',
+        'mensagem': 'severidade deve ser normal, atencao ou critica.',
+      }, status: 400);
+    }
+
+    final de = parametros['de'] == null
+        ? null
+        : DateTime.tryParse(parametros['de']!);
+    final ate = parametros['ate'] == null
+        ? null
+        : DateTime.tryParse(parametros['ate']!);
+    if ((parametros['de'] != null && de == null) ||
+        (parametros['ate'] != null && ate == null)) {
+      return _json({
+        'erro': 'requisicao_invalida',
+        'mensagem': 'de e ate devem estar no formato ISO 8601.',
+      }, status: 400);
+    }
+
+    final encontradas = inspecoes.listar(
+      talhaoId: parametros['talhaoId'],
+      severidade: severidade,
+      de: de,
+      ate: ate,
+    );
+    return _json(encontradas.map((i) => i.toJson()).toList());
+  });
+
+  rotas.get('/inspecoes/<id>/foto', (Request _, String id) {
+    final inspecao = inspecoes.porId(id);
+    if (inspecao == null) {
+      return _json({
+        'erro': 'inspecao_nao_encontrada',
+        'mensagem': 'Nenhuma inspecao com id $id.',
+      }, status: 404);
+    }
+
+    final caminho = inspecao.caminhoFoto;
+    final arquivo = caminho == null ? null : File(caminho);
+    if (arquivo == null || !arquivo.existsSync()) {
+      return _json({
+        'erro': 'foto_indisponivel',
+        'mensagem': 'A inspecao $id nao tem foto registrada.',
+      }, status: 404);
+    }
+
+    final extensao = caminho!.toLowerCase();
+    final tipo = _tiposDeImagem.entries
+            .firstWhere((e) => extensao.endsWith(e.key),
+                orElse: () => const MapEntry('', 'application/octet-stream'))
+            .value;
+    return Response.ok(arquivo.readAsBytesSync(),
+        headers: {'content-type': tipo});
   });
 
   rotas.get('/stream', canalWebSocket(simulacao));

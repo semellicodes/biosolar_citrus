@@ -2,3 +2,5 @@
 .packages
 build/
 pubspec.lock
+servidor/dados/
+servidor/dados/biosolar.db

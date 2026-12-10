@@ -6,6 +6,8 @@ enum Faixa { verde, amarelo, vermelho }
 
 enum Origem { operador, sistema }
 
+enum Severidade { normal, atencao, critica }
+
 enum TipoEvento {
   irrigacaoIniciada,
   irrigacaoEncerrada,
@@ -281,5 +283,55 @@ class Telemetria {
         'horaSimulada': horaSimulada,
         'fatorSolar': fatorSolarAtual,
         'chovendo': chovendo,
+      };
+}
+
+class Inspecao {
+  const Inspecao({
+    required this.id,
+    required this.talhaoId,
+    required this.dataHora,
+    required this.severidade,
+    required this.observacao,
+    this.latitude,
+    this.longitude,
+    this.caminhoFoto,
+  });
+
+  final String id;
+  final String talhaoId;
+
+  final DateTime dataHora;
+
+  final Severidade severidade;
+  final String observacao;
+
+  final double? latitude;
+  final double? longitude;
+
+  final String? caminhoFoto;
+
+  bool get temLocalizacao => latitude != null && longitude != null;
+
+  factory Inspecao.fromJson(Map<String, dynamic> json) => Inspecao(
+        id: json['id'] as String,
+        talhaoId: json['talhaoId'] as String,
+        dataHora: DateTime.parse(json['dataHora'] as String),
+        severidade: Severidade.values.byName(json['severidade'] as String),
+        observacao: json['observacao'] as String,
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
+        caminhoFoto: json['caminhoFoto'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'talhaoId': talhaoId,
+        'dataHora': dataHora.toIso8601String(),
+        'severidade': severidade.name,
+        'observacao': observacao,
+        'latitude': latitude,
+        'longitude': longitude,
+        'caminhoFoto': caminhoFoto,
       };
 }
